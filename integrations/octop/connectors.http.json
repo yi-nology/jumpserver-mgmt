@@ -1,0 +1,11 @@
+{
+  "jumpserver": {
+    "display_name": "JumpServer 管理面",
+    "transport": "streamable_http",
+    "url": "http://127.0.0.1:8731/mcp",
+    "headers": {
+      "Authorization": "Bearer YOUR_TOKEN"
+    },
+    "default_open": true
+  }
+}

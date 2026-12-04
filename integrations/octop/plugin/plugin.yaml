@@ -1,0 +1,7 @@
+id: jumpserver-ops
+version: 1.0.0
+name: 堡垒机运维技能
+description: JumpServer 堡垒机运维的操作手册合集（kind=skill，只同步技能，不注册工具）
+icon: "🛡️"
+kind: skill
+entry: main.py

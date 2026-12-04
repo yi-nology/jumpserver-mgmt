@@ -1,0 +1,52 @@
+{
+  "name": "jumpserver-ops",
+  "description": "Manage the JumpServer bastion itself: assets, accounts, permissions, users, command filters and audit. Packages the jumpserver-ops skill family plus a stdio MCP server entry.",
+  "description_i18n": {
+    "en": "Manage the JumpServer bastion itself: assets, accounts, permissions, users, command filters and audit. Packages the jumpserver-ops skill family plus a stdio MCP server entry.",
+    "zh-CN": "管理 JumpServer 堡垒机自身（资产/账号/权限/审计）的操作手册，并注册 jumpserver MCP 服务。"
+  },
+  "version": "1.0.0",
+  "author": {
+    "name": "yi-nology",
+    "url": "https://github.com/yi-nology/jumpserver-mgmt"
+  },
+  "keywords": [
+    "jumpserver",
+    "bastion",
+    "ssh",
+    "mcp",
+    "ops"
+  ],
+  "userConfig": {
+    "jumpserver_url": {
+      "title": "JumpServer URL",
+      "description": "堡垒机地址，例如 https://jumpserver.example.com",
+      "type": "string",
+      "required": true,
+      "default": ""
+    },
+    "token": {
+      "title": "JumpServer Token",
+      "description": "管理面 PrivateToken（JUMPSERVER_TOKEN）。",
+      "type": "string",
+      "required": true,
+      "sensitive": true,
+      "default": ""
+    },
+    "http_url": {
+      "title": "HTTP MCP URL（可选）",
+      "description": "已运行 serve http 时填 http://<host>:<port>/mcp；不填则只用 stdio。",
+      "type": "string",
+      "required": false,
+      "default": "http://127.0.0.1:8732/mcp"
+    },
+    "http_token": {
+      "title": "HTTP Bearer（可选）",
+      "description": "与 JMS_HTTP_TOKEN 相同；仅 http_url 启用时使用。",
+      "type": "string",
+      "required": false,
+      "sensitive": true,
+      "default": ""
+    }
+  }
+}

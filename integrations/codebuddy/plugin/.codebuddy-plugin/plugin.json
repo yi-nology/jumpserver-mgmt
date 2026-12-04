@@ -1,0 +1,23 @@
+{
+  "name": "jumpserver-ops",
+  "version": "1.0.0",
+  "description": "管理 JumpServer 堡垒机自身（资产/账号/权限/审计），并携带 jumpserver-ops 系列操作手册（技能 + stdio MCP 注册）。",
+  "author": {
+    "name": "yi-nology",
+    "url": "https://github.com/yi-nology/jumpserver-mgmt"
+  },
+  "keywords": ["jumpserver", "bastion", "ssh", "mcp", "ops"],
+  "userConfig": {
+    "jumpserver_url": {
+      "type": "string",
+      "title": "JumpServer URL",
+      "description": "堡垒机地址，例如 https://jumpserver.example.com"
+    },
+    "token": {
+      "type": "string",
+      "title": "JumpServer Token",
+      "description": "管理面 PrivateToken（JUMPSERVER_TOKEN）。",
+      "sensitive": true
+    }
+  }
+}

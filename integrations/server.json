@@ -1,0 +1,11 @@
+{
+  "server_name": "jumpserver",
+  "binary_name": "jumpserver-mgmt",
+  "display_name": "JumpServer 管理面",
+  "description": "管理 JumpServer 堡垒机自身：资产/账号/权限/用户/资产树/命令过滤/审计/有效权限核查（97 个工具）。",
+  "skills": ["jumpserver-ops", "jms-access-review", "jms-onboarding"],
+  "token_env": "JUMPSERVER_TOKEN",
+  "token_key": "JUMPSERVER_TOKEN",
+  "probe": {"tool": "jms_assets_list", "args": {"limit": 2}},
+  "notes": "工具数由 internal/service/policy/policy_test.go 钉住（97）。本文件只服务集成脚本，不复制那份断言。"
+}

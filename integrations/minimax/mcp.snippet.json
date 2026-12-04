@@ -1,0 +1,18 @@
+{
+  "_comment": "并进 ~/.minimax/mcp.json 的 mcpServers（沿用面板已有条目的形状：type/enabled/configured/description）。",
+  "mcpServers": {
+    "jumpserver": {
+      "type": "stdio",
+      "enabled": true,
+      "configured": true,
+      "description": "管理 JumpServer 堡垒机自身：资产、账号、权限、用户、资产树、命令过滤、审计（97 个工具）。",
+      "command": "/absolute/path/to/jumpserver-mgmt",
+      "args": [],
+      "env": {
+        "JUMPSERVER_URL": "https://jumpserver.example.com",
+        "JUMPSERVER_TOKEN": "replace-me"
+      },
+      "builtin": false
+    }
+  }
+}

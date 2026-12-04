@@ -12,6 +12,10 @@ descriptions:
   zh-Hans: "通过 JumpServer 堡垒机运维的总入口：两个 MCP 服务怎么分工、该加载哪个专项 skill、通用铁律。涉及堡垒机、跳板机、连机器执行命令、批量下发、资产上线、权限核查时使用。"
 displayNames:
   zh-Hans: "堡垒机运维"
+metadata:
+  octop:
+    emoji: "🛡️"
+    display_name: "堡垒机运维"
 ---
 
 # JumpServer 堡垒机运维（入口）
@@ -20,10 +24,14 @@ displayNames:
 
 | 服务器 | 用途 | 工具数 |
 |---|---|---|
-| `jumpserver` | **管理面**：资产、账号、权限、用户、资产树、命令过滤、审计 | 84 |
-| `jms-exec` | **执行面**：在受管机器上跑命令、传文件 | 15 |
+| `jumpserver` | **管理面**：资产、账号、权限、用户、资产树、命令过滤、审计 | 97 |
+| `jms-exec` | **执行面**：在受管机器上跑命令、传文件 | 19（无 REST 凭据 18） |
 
 所有连接都经堡垒机（koko 2222），会话在 JumpServer 里有录像。
+
+> **Octop 接入**：Octop 的连接器会给工具名加前缀（server 名为 `jumpserver` 时是
+> `jumpserver_jms_assets_list`）。下文用裸名指代，实际调用按你看到的名字来。
+> 连接器怎么配见本仓 `docs/OCTOP.md`。
 
 **铁律：AI 访问机器一律经堡垒机，不接受直连 SSH** —— 直连会丢审计录像。
 

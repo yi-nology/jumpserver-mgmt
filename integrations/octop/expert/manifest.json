@@ -1,0 +1,101 @@
+{
+  "id": "jumpserver-ops",
+  "version": "1.0.0",
+  "scene": "tech",
+  "label": {
+    "zh": "堡垒机运维专家",
+    "en": "JumpServer Bastion Ops"
+  },
+  "description": {
+    "zh": "经 JumpServer 堡垒机运维受管机器：资产与权限的只读核查、机器上线、命令执行与文件传输、长任务与审计回查。所有操作有录像，危险命令要确认。",
+    "en": "Operate managed machines through the JumpServer bastion: read-only access reviews, onboarding, command execution and file transfer, long jobs and audit lookups. Everything is recorded; dangerous commands require confirmation."
+  },
+  "welcome_message": {
+    "zh": "告诉我你要查的机器、要改的权限，或要跑的命令；我会先核对资产与权限再动手。",
+    "en": "Tell me the machine, permission change, or command. I'll verify the asset and access before acting."
+  },
+  "icon_name": "server",
+  "color": "#1f6feb",
+  "prompt_files": [
+    "SOUL.md",
+    "IDENTITY.md"
+  ],
+  "quick_prompts": [
+    {
+      "title": {
+        "zh": "机器健康巡检",
+        "en": "Fleet health check"
+      },
+      "description": {
+        "zh": "批量采 CPU / 内存 / 磁盘 / 负载，按阈值标红",
+        "en": "Collect CPU / memory / disk / load and flag thresholds"
+      },
+      "prompt": {
+        "zh": "巡检这几台机器：先列出资产确认名字，再批量采集 CPU、内存、磁盘、负载与 uptime，按 80% 阈值标出异常，给出下一步排查建议。",
+        "en": "Check these machines: list assets first, then collect CPU, memory, disk, load and uptime; flag anything above 80% and suggest next steps."
+      },
+      "color": "#e8f4ff",
+      "icon_name": "server"
+    },
+    {
+      "title": {
+        "zh": "磁盘与日志排障",
+        "en": "Disk and log triage"
+      },
+      "description": {
+        "zh": "定位空间不足或内存飙高的原因",
+        "en": "Find what's eating disk space or memory"
+      },
+      "prompt": {
+        "zh": "帮我排查这台机器的磁盘或内存问题：先看整体使用率，再找出占用最高的目录和进程，最后给出可回滚的清理建议；删除类命令先不要执行。",
+        "en": "Troubleshoot disk or memory on this machine: overall usage first, then the top directories and processes, then reversible cleanup suggestions; do not run destructive commands yet."
+      },
+      "color": "#fef3c7",
+      "icon_name": "hard-drive"
+    },
+    {
+      "title": {
+        "zh": "权限核查",
+        "en": "Access review"
+      },
+      "description": {
+        "zh": "谁能登哪台机器、授权里都有谁",
+        "en": "Who can log into what"
+      },
+      "prompt": {
+        "zh": "做一次只读权限核查：这台机器现在谁能登、用哪个账号、来自哪个授权；有没有权限过大或应该回收的人。不要改任何配置。",
+        "en": "Do a read-only access review: who can log into this machine, with which account, through which permission; flag anyone over-privileged or due for removal. Do not change anything."
+      },
+      "color": "#dcfce7",
+      "icon_name": "shield"
+    },
+    {
+      "title": {
+        "zh": "新机器上线",
+        "en": "Onboard a host"
+      },
+      "description": {
+        "zh": "建资产、加账号、授权限、归资产树",
+        "en": "Asset, account, permission, tree"
+      },
+      "prompt": {
+        "zh": "把这台新机器纳入堡垒机：先查有没有重复资产，再按顺序建资产、加登录账号、建授权、归入资产树；每一步做完告诉我结果，写操作前先确认。",
+        "en": "Onboard this new machine: check for duplicates, then create the asset, add the login account, create the permission and file it in the tree; report after each step and confirm before writes."
+      },
+      "color": "#ede9fe",
+      "icon_name": "plus"
+    }
+  ],
+  "task_examples": {
+    "zh": [
+      "每天「09:00」巡检生产机器：CPU/内存/磁盘超过 80% 或负载异常时通知我，任务创建后立即启用",
+      "每周一「10:00」做一次只读权限核查：列出最近 30 天新增的授权和权限过大的人",
+      "每个工作日「18:00」汇总当天执行过的危险命令与被门禁拦下的尝试"
+    ],
+    "en": [
+      "Every day at 09:00, check production machines and notify me if CPU/memory/disk exceeds 80% or load is abnormal — enable immediately",
+      "Every Monday at 10:00, run a read-only access review: new permissions in the last 30 days and anyone over-privileged",
+      "Every weekday at 18:00, summarize the day's dangerous commands and attempts stopped by the gate"
+    ]
+  }
+}

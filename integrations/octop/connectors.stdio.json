@@ -1,0 +1,14 @@
+{
+  "jumpserver": {
+    "display_name": "JumpServer 管理面",
+    "transport": "stdio",
+    "command": "/absolute/path/to/jumpserver-mgmt",
+    "args": [],
+    "env": {
+      "JUMPSERVER_URL": "https://jumpserver.example.com",
+      "JUMPSERVER_TOKEN": "replace-me",
+      "JMS_READ_ONLY": "1"
+    },
+    "default_open": true
+  }
+}

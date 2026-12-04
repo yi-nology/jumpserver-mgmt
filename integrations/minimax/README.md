@@ -1,0 +1,39 @@
+# MiniMax
+
+## MCP 注册
+
+```bash
+python3 integrations/install.py --client minimax --url https://jumpserver.example.com --write
+```
+
+落点：`~/.minimax/mcp.json` 的 `mcpServers.jumpserver`，沿用面板条目形状
+（`type` / `enabled` / `configured` / `description` / `command` / `args` / `env`）。
+重启 MiniMax Agent 生效。
+
+## 技能
+
+```bash
+python3 integrations/build.py --binary ./bin/jumpserver-mgmt
+mkdir -p ~/.minimax/skills
+cp -R integrations/dist/minimax/skills/jumpserver-ops ~/.minimax/skills/
+cp -R integrations/dist/minimax/skills/jms-access-review ~/.minimax/skills/
+cp -R integrations/dist/minimax/skills/jms-onboarding ~/.minimax/skills/
+```
+
+三个技能分别是入口手册、权限核查与资产上线。
+
+## 传输
+
+面板以 stdio 为主。远程 HTTP 形态见 [`../common/http.json`](../common/http.json)；
+MiniMax 是否接受 `type: http` 未真机确认。
+
+## 验证
+
+```bash
+python3 integrations/verify.py --stdio-only
+```
+
+## 回滚
+
+- 恢复 `~/.minimax/mcp.json.bak-*`，或删 `mcpServers.jumpserver`
+- 删 `~/.minimax/skills/` 下对应的三个目录

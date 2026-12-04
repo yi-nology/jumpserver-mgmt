@@ -1,0 +1,14 @@
+{
+  "_comment": "项目级落点是 <项目>/.mcp.json（推荐）；用户级 ~/.codebuddy.json 亦收录 MCP 条目，但本仓未真机验证。",
+  "mcpServers": {
+    "jumpserver": {
+      "type": "stdio",
+      "command": "/absolute/path/to/jumpserver-mgmt",
+      "args": [],
+      "env": {
+        "JUMPSERVER_URL": "https://jumpserver.example.com",
+        "JUMPSERVER_TOKEN": "replace-me"
+      }
+    }
+  }
+}

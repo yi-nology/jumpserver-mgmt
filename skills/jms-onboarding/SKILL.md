@@ -11,6 +11,10 @@ descriptions:
   zh-Hans: "把机器纳入 JumpServer 堡垒机：建资产、加账号、授权限、建用户、注册 RSA 公钥、归入资产树。涉及资产登记/上线/登记新机器/连不上提示没有授权账号时使用。"
 displayNames:
   zh-Hans: "堡垒机资产上线"
+metadata:
+  octop:
+    emoji: "➕"
+    display_name: "堡垒机资产上线"
 ---
 
 # 堡垒机资产上线
