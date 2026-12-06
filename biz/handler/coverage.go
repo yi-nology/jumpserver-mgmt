@@ -101,20 +101,24 @@ func RegisterCoverageTools(r *reg.Registry, c *repository.Client) {
 		if err != nil {
 			return render.Failf("%v", err)
 		}
-		limit := args.Limit
-		limit = repository.NormLimit(limit, 100, 500)
-		assets := []*jmsms.AssetRef{}
-		for _, a := range effective {
-			if len(assets) >= limit {
-				continue
-			}
-			assets = append(assets, &jmsms.AssetRef{
-				ID:       jmsapi.FieldStr(a["id"]),
-				Name:     jmsapi.FieldStr(a["name"]),
-				Address:  jmsapi.FieldStr(a["address"]),
-				Platform: jmsapi.FieldStr(jmsapi.Nested(a, "platform", "name")),
-			})
-		}
+		// filter → map → sort → truncate → count: render.ListSpec owns the
+		// order and the counting. This list has no filter and no sort key,
+		// so Less is nil and the endpoint's own order is kept.
+		list := render.ListSpec[map[string]any, *jmsms.AssetRef]{
+			Rows: effective,
+			Map: func(a map[string]any) *jmsms.AssetRef {
+				return &jmsms.AssetRef{
+					ID:       jmsapi.FieldStr(a["id"]),
+					Name:     jmsapi.FieldStr(a["name"]),
+					Address:  jmsapi.FieldStr(a["address"]),
+					Platform: jmsapi.FieldStr(jmsapi.Nested(a, "platform", "name")),
+				}
+			},
+			Limit: args.Limit,
+			Def:   100,
+			Max:   500,
+		}.Build()
+		assets := list.Items
 		res := &jmsms.PermissionCoverage{
 			Permission:           jmsapi.FieldStr(perm["name"]),
 			ReportedAssetsAmount: jmsapi.FieldInt32(perm["assets_amount"]),
@@ -123,7 +127,7 @@ func RegisterCoverageTools(r *reg.Registry, c *repository.Client) {
 			Nodes:                nodeNames(perm),
 			Accounts:             asStringSlice(perm["accounts"]),
 			Assets:               assets,
-			Truncated:            jms.OptBool(len(effective) > len(assets)),
+			Truncated:            jms.OptBool(list.Truncated),
 		}
 		if n, _ := perm["assets_amount"].(float64); int(n) != len(effective) {
 			res.Warning = jms.Opt(fmt.Sprintf(

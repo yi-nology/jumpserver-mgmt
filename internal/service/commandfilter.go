@@ -27,8 +27,8 @@ package service
 
 import (
 	"fmt"
-	"github.com/oekit/pkg/slicex"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/oekit/pkg/convert"
@@ -191,8 +191,8 @@ func StringIDs(v any) []string {
 
 // contains reports whether the list holds the value.
 //
-// It is slicex.Contains: the oekit family has one "is this in the list"
+// It is slices.Contains: the oekit family has one "is this in the list"
 // primitive, and a second one here would be a second one to keep in step.
 func contains(list []string, want string) bool {
-	return slicex.Contains(list, want)
+	return slices.Contains(list, want)
 }

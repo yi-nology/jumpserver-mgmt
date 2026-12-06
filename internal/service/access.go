@@ -19,7 +19,6 @@ package service
 
 import (
 	"fmt"
-	"github.com/oekit/pkg/slicex"
 	"slices"
 	"strings"
 
@@ -189,9 +188,9 @@ func JudgeAccounts(accounts []map[string]any) AccountState {
 
 // Contains reports whether the list holds the value.
 //
-// It is slicex.Contains under a name the service's own callers use; the
+// It is slices.Contains under a name the service's own callers use; the
 // oekit family has one "is this in the list" primitive and this service
 // should not have a second.
 func Contains(list []string, want string) bool {
-	return slicex.Contains(list, want)
+	return slices.Contains(list, want)
 }

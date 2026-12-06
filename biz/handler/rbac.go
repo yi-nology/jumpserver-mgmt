@@ -39,7 +39,6 @@ import (
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/oekit/pkg/slicex"
 	"github.com/yi-nology/jumpserver-kit/pkg/jmsapi"
 	"github.com/yi-nology/jumpserver-kit/pkg/reg"
 	"github.com/yi-nology/jumpserver-kit/pkg/render"
@@ -269,7 +268,7 @@ func RegisterRBACTools(r *reg.Registry, c *repository.Client) {
 				// keeps the two distinct — the matrix separates the roles by
 				// scope, so the holders line must too.
 				holder := rr.name + "@" + rr.scope
-				if !slicex.Contains(e.holders, holder) {
+				if !slices.Contains(e.holders, holder) {
 					e.holders = append(e.holders, holder)
 				}
 			}

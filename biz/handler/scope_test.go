@@ -3,10 +3,10 @@ package handler
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
-	"github.com/oekit/pkg/slicex"
 	"github.com/yi-nology/jumpserver-mgmt/internal/service"
 
 	"github.com/yi-nology/jumpserver-kit/pkg/jmsapi"
@@ -148,7 +148,7 @@ func TestGrantKeepsAllAccounts(t *testing.T) {
 	}
 	currentAccts := asStringSlice(current["accounts"])
 	merged := currentAccts
-	if !slicex.Contains(currentAccts, service.AllAccounts) {
+	if !slices.Contains(currentAccts, service.AllAccounts) {
 		merged = mergeIDs(currentAccts, []string{"opsuser"})
 	}
 	if err := c.Patch(ctx, jmsapi.ResPermissions, id, map[string]any{"accounts": merged}, nil); err != nil {
@@ -158,7 +158,7 @@ func TestGrantKeepsAllAccounts(t *testing.T) {
 	var after map[string]any
 	_ = c.Get(ctx, jmsapi.ResPermissions, id, &after)
 	accts := asStringSlice(after["accounts"])
-	if !slicex.Contains(accts, service.AllAccounts) {
+	if !slices.Contains(accts, service.AllAccounts) {
 		t.Errorf("accounts = %v, want @ALL to survive the grant", accts)
 	}
 }

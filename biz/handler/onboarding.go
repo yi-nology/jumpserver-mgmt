@@ -40,7 +40,6 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/oekit/pkg/slicex"
 	"github.com/yi-nology/jumpserver-kit/model/jms"
 	"github.com/yi-nology/jumpserver-kit/pkg/audit"
 	"github.com/yi-nology/jumpserver-kit/pkg/jmsapi"
@@ -528,34 +527,42 @@ func RegisterAccessReviewTools(r *reg.Registry, c *repository.Client) {
 		if err != nil {
 			return render.Failf("%v", err)
 		}
-		limit := args.Limit
-		limit = repository.NormLimit(limit, 100, 500)
-		assets := []*jmsms.AssetRef{}
+		// byPlatform counts EVERY row the endpoint returned: it is the
+		// whole picture, not the capped one, so it is collected here rather
+		// than inside the list pipeline (whose Map never sees the rows past
+		// the cap).
 		byPlatform := map[string]int32{}
 		for _, a := range rows {
-			nodeNames := []string{}
-			for _, n := range jmsapi.AsSlice(a["nodes"]) {
-				if m, ok := n.(map[string]any); ok {
-					nodeNames = append(nodeNames, jmsapi.Str(m["name"]))
-				}
-			}
-			plat := jmsapi.Str(jmsapi.Nested(a, "platform", "name"))
-			byPlatform[plat]++
-			if len(assets) >= limit {
-				continue
-			}
-			assets = append(assets, &jmsms.AssetRef{
-				Name:         jmsapi.FieldStr(a["name"]),
-				Address:      jmsapi.FieldStr(a["address"]),
-				Platform:     jmsapi.FieldStr(plat),
-				Connectivity: jmsapi.FieldStr(jmsapi.Label(a, "connectivity")),
-				IsActive:     jmsapi.FieldBool(a["is_active"]),
-				Nodes:        nodeNames,
-			})
+			byPlatform[jmsapi.Str(jmsapi.Nested(a, "platform", "name"))]++
 		}
-		slices.SortFunc(assets, func(a, b *jmsms.AssetRef) int {
-			return strings.Compare(a.GetAddress(), b.GetAddress())
-		})
+		// filter → map → sort → truncate → count: render.ListSpec owns the
+		// order and the counting. Sorting BEFORE the cap is what makes
+		// limit mean "the top N by address" instead of "N rows, then sorted
+		// among themselves" — the drift this used to have.
+		list := render.ListSpec[map[string]any, *jmsms.AssetRef]{
+			Rows: rows,
+			Map: func(a map[string]any) *jmsms.AssetRef {
+				nodeNames := []string{}
+				for _, n := range jmsapi.AsSlice(a["nodes"]) {
+					if m, ok := n.(map[string]any); ok {
+						nodeNames = append(nodeNames, jmsapi.Str(m["name"]))
+					}
+				}
+				return &jmsms.AssetRef{
+					Name:         jmsapi.FieldStr(a["name"]),
+					Address:      jmsapi.FieldStr(a["address"]),
+					Platform:     jmsapi.FieldStr(jmsapi.Str(jmsapi.Nested(a, "platform", "name"))),
+					Connectivity: jmsapi.FieldStr(jmsapi.Label(a, "connectivity")),
+					IsActive:     jmsapi.FieldBool(a["is_active"]),
+					Nodes:        nodeNames,
+				}
+			},
+			Less:  func(a, b *jmsms.AssetRef) bool { return a.GetAddress() < b.GetAddress() },
+			Limit: args.Limit,
+			Def:   100,
+			Max:   500,
+		}.Build()
+		assets := list.Items
 
 		// Which grant is responsible for each reachable asset. An access
 		// review that says "this person can reach 45 assets" without saying
@@ -577,11 +584,11 @@ func RegisterAccessReviewTools(r *reg.Registry, c *repository.Client) {
 			// count / total / truncated: the same three everywhere, so a
 			// caller never has to learn a per-tool name for "how many came
 			// back" and "how many matched".
-			Count:      jms.OptInt32(int32(len(assets))),
-			Total:      jms.OptInt32(int32(len(rows))),
+			Count:      jms.OptInt32(list.Count),
+			Total:      jms.OptInt32(list.Total),
 			ByPlatform: byPlatform,
 			Assets:     assets,
-			Truncated:  jms.OptBool(len(rows) > len(assets)),
+			Truncated:  jms.OptBool(list.Truncated),
 		})
 	})
 }
@@ -1009,7 +1016,7 @@ func judgePermissions(perms []map[string]any, assetAccounts map[string]map[strin
 		if u == 0 && g == 0 {
 			j.NoUser = append(j.NoUser, name)
 		}
-		if !slicex.Contains(accts, service.AllAccounts) && len(accts) > 0 {
+		if !slices.Contains(accts, service.AllAccounts) && len(accts) > 0 {
 			granted := grantedAssets[name]
 			for _, acct := range accts {
 				found := false

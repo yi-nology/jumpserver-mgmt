@@ -28,7 +28,6 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/oekit/network/sshx"
-	"github.com/oekit/pkg/slicex"
 	"github.com/yi-nology/jumpserver-kit/model/jms"
 	"github.com/yi-nology/jumpserver-kit/pkg/jmsapi"
 	"github.com/yi-nology/jumpserver-kit/pkg/reg"
@@ -495,7 +494,7 @@ func RegisterPermissionTools(r *reg.Registry, c *repository.Client) {
 			// with named accounts would silently revoke the rest, which is a
 			// revoke disguised as a grant. @ALL therefore wins.
 			currentAccts := asStringSlice(current["accounts"])
-			if slicex.Contains(currentAccts, service.AllAccounts) {
+			if slices.Contains(currentAccts, service.AllAccounts) {
 				body["accounts"] = []string{service.AllAccounts}
 				changedAccounts = []string{service.AllAccounts}
 			} else {
