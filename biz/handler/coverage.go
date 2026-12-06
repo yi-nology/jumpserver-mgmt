@@ -103,7 +103,8 @@ func RegisterCoverageTools(r *reg.Registry, c *repository.Client) {
 		}
 		// filter → map → sort → truncate → count: render.ListSpec owns the
 		// order and the counting. This list has no filter and no sort key,
-		// so Less is nil and the endpoint's own order is kept.
+		// so Less is nil and the Rows order is kept (EffectiveAssets is
+		// already sorted by asset name).
 		list := render.ListSpec[map[string]any, *jmsms.AssetRef]{
 			Rows: effective,
 			Map: func(a map[string]any) *jmsms.AssetRef {
