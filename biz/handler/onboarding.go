@@ -528,9 +528,8 @@ func RegisterAccessReviewTools(r *reg.Registry, c *repository.Client) {
 			return render.Failf("%v", err)
 		}
 		// byPlatform counts EVERY row the endpoint returned: it is the
-		// whole picture, not the capped one, so it is collected here rather
-		// than inside the list pipeline (whose Map never sees the rows past
-		// the cap).
+		// whole picture, not the capped one. It is collected here so the
+		// tally stays independent of the list pipeline's cap.
 		byPlatform := map[string]int32{}
 		for _, a := range rows {
 			byPlatform[jmsapi.Str(jmsapi.Nested(a, "platform", "name"))]++
