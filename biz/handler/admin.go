@@ -44,6 +44,18 @@ func RegisterAdminTools(r *reg.Registry, c *repository.Client) {
 
 // ---------------------------------------------------------------- users & keys
 
+// userMatchesSearch is the jms_users_list search rule: a case-insensitive
+// substring match on the username OR the display name. The schema promises
+// both; matching only the username made search-by-name return nothing.
+func userMatchesSearch(u map[string]any, search string) bool {
+	if strings.TrimSpace(search) == "" {
+		return true
+	}
+	q := strings.ToLower(strings.TrimSpace(search))
+	return strings.Contains(strings.ToLower(jmsapi.Str(u["username"])), q) ||
+		strings.Contains(strings.ToLower(jmsapi.Str(u["name"])), q)
+}
+
 func RegisterUserTools(r *reg.Registry, c *repository.Client) {
 	type usersListArgs struct {
 		Search string `json:"search,omitempty" jsonschema:"substring match on username or name"`
@@ -67,11 +79,7 @@ func RegisterUserTools(r *reg.Registry, c *repository.Client) {
 		return render.Text(render.ListSpec[map[string]any, jmsms.UserSummary]{
 			Rows: rows,
 			Keep: func(u map[string]any) bool {
-				if args.Search == "" {
-					return true
-				}
-				username := jmsapi.Str(u["username"])
-				return strings.Contains(strings.ToLower(username), strings.ToLower(args.Search))
+				return userMatchesSearch(u, args.Search)
 			},
 			Map: func(u map[string]any) jmsms.UserSummary {
 				return jmsms.UserSummary{
