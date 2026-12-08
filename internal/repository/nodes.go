@@ -12,8 +12,6 @@ import (
 	"strings"
 
 	"github.com/yi-nology/jumpserver-kit/pkg/jmsapi"
-
-	"github.com/oekit/pkg/convert"
 )
 
 func (c *Client) ResolveNodePaths(ctx context.Context, paths []string) ([]string, error) {
@@ -28,9 +26,9 @@ func (c *Client) ResolveNodePaths(ctx context.Context, paths []string) ([]string
 	for _, want := range paths {
 		found := ""
 		for _, n := range rows {
-			full := convert.AnyToStr(n["full_value"])
+			full := jmsapi.Str(n["full_value"])
 			if strings.EqualFold(full, want) || strings.HasSuffix(full, "/"+strings.TrimLeft(want, "/")) {
-				found = convert.AnyToStr(n["id"])
+				found = jmsapi.Str(n["id"])
 				break
 			}
 		}
@@ -58,9 +56,9 @@ func (c *Client) LoadNodeTree(ctx context.Context) (*NodeTree, error) {
 		ByKey: map[string]map[string]any{},
 	}
 	for _, n := range rows {
-		id := convert.AnyToStr(n["id"])
+		id := jmsapi.Str(n["id"])
 		t.ByID[id] = n
-		t.ByKey[convert.AnyToStr(n["key"])] = n
+		t.ByKey[jmsapi.Str(n["key"])] = n
 		t.Order = append(t.Order, id)
 	}
 	return t, nil
@@ -85,10 +83,10 @@ func (t *NodeTree) Descendants(nodeID string) []string {
 	if !ok {
 		return []string{nodeID}
 	}
-	key := convert.AnyToStr(n["key"])
+	key := jmsapi.Str(n["key"])
 	out := []string{nodeID}
 	for id, other := range t.ByID {
-		ok := convert.AnyToStr(other["key"])
+		ok := jmsapi.Str(other["key"])
 		if ok != key && strings.HasPrefix(ok, key+":") {
 			out = append(out, id)
 		}

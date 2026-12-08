@@ -209,13 +209,17 @@ func TestTheVersionDoesNotLeaveTheProtocolLayer(t *testing.T) {
 
 // TestTheDependenciesArePinned 让依赖的接线保持同步。
 //
-// ⚠️ 底座 kit 还没发布 ⇒ 本仓还没有 go.sum（依赖的内容哈希由**不入库**的
-// go.work.sum 顶着），底座本身也不在 module cache 里（它由工作集提供，
-// 恢复脚本的 in_workspace 正是为此）⇒ 「每个依赖都被 go.sum 钉住、都
-// 已经在 cache 里解包」这件事现在**没有可判的对象**：不是它不成立，
-// 而是它还没成立到能判。
+// ⚠️ 本仓**已经有 go.sum**（每个 require 都被它钉住，模块缓存清单
+// script/restore-go-modcache.sh 与 go.mod 逐版本对齐）⇒ 这条守卫**每次都在真跑**：
+// go.mod 里出现一个 go.sum 没钉住的版本、清单里留着一个 go.mod 已经不用的版本、
+// 或某个依赖没在 module cache 里解包，都会当场红。
 //
-// ⚠️ 跳过 ≠ 通过：JMS_REQUIRE_PUBLISHED=1 ⇒ 这里**失败**而不是跳过。
+// ⚠️ 下面那段「没有 go.sum 就跳过」是**死代码**：它只在仓里真的没有 go.sum 时
+// 才会走到（底座还没发布、依赖只能靠不入库的 go.work.sum 顶着的那段历史）。
+// 留着它是为了那种状态别把守卫变成噪声 —— 但**别把它读成「守卫没在跑」**。
+//
+// ⚠️ 跳过 ≠ 通过：JMS_REQUIRE_PUBLISHED=1 ⇒ 那种状态是**失败**而不是跳过
+// （CI 就是这么设的）。
 func TestTheDependenciesArePinned(t *testing.T) {
 	root := managementRoot(t)
 	if _, err := os.Stat(filepath.Join(root, "go.sum")); err != nil {

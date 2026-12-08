@@ -10,7 +10,7 @@ import (
 	"github.com/yi-nology/jumpserver-kit/pkg/testsupport"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/oekit/pkg/convert"
+	"github.com/yi-nology/jumpserver-kit/pkg/jmsapi"
 	"github.com/yi-nology/jumpserver-kit/pkg/reg"
 	"github.com/yi-nology/jumpserver-mgmt/biz/handler"
 	"github.com/yi-nology/jumpserver-mgmt/internal/repository"
@@ -318,10 +318,10 @@ func diagChecksOf(t *testing.T, tool string, out map[string]any, key ...string) 
 			t.Fatalf("%s: %q holds a non-object", tool, name)
 		}
 		checks = append(checks, diagCheck{
-			Name:   convert.AnyToStr(m["name"]),
-			Status: convert.AnyToStr(m["status"]),
-			Detail: convert.AnyToStr(m["detail"]),
-			Fix:    convert.AnyToStr(m["fix"]),
+			Name:   jmsapi.Str(m["name"]),
+			Status: jmsapi.Str(m["status"]),
+			Detail: jmsapi.Str(m["detail"]),
+			Fix:    jmsapi.Str(m["fix"]),
 		})
 	}
 	return checks

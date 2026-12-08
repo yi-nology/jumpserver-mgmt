@@ -48,7 +48,6 @@ import (
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/oekit/pkg/convert"
 	"github.com/yi-nology/jumpserver-kit/model/jms"
 	"github.com/yi-nology/jumpserver-kit/pkg/jmsapi"
 	"github.com/yi-nology/jumpserver-kit/pkg/reg"
@@ -316,7 +315,7 @@ func RegisterGatherTools(r *reg.Registry, c *repository.Client) {
 				already = append(already, user)
 			default:
 				asking[user] = true
-				adopt = append(adopt, convert.AnyToStr(m["id"]))
+				adopt = append(adopt, jmsapi.Str(m["id"]))
 			}
 		}
 		if len(adopt) == 0 {
@@ -419,9 +418,9 @@ func reportCounts(report string) (scope, success, failure, notSupported int, ok 
 
 // "confirmed" / "Confirm" — so accept every spelling instead of guessing one.
 func isConfirmed(v any) bool {
-	s := strings.ToLower(strings.TrimSpace(convert.AnyToStr(v)))
+	s := strings.ToLower(strings.TrimSpace(jmsapi.Str(v)))
 	if m, ok := v.(map[string]any); ok {
-		s = strings.ToLower(strings.TrimSpace(convert.AnyToStr(m["value"])))
+		s = strings.ToLower(strings.TrimSpace(jmsapi.Str(m["value"])))
 	}
 	s = strings.Trim(s, `"`)
 	switch s {
@@ -692,9 +691,9 @@ func RegisterLabelRoleTools(r *reg.Registry, c *repository.Client) {
 			return render.Failf("%v", err)
 		}
 		for _, m := range rows {
-			if strings.EqualFold(convert.AnyToStr(m["name"]), args.Label) {
+			if strings.EqualFold(jmsapi.Str(m["name"]), args.Label) {
 				name := jmsapi.Str(m["name"])
-				if err := c.Delete(ctx, jmsapi.ResLabels, convert.AnyToStr(m["id"])); err != nil {
+				if err := c.Delete(ctx, jmsapi.ResLabels, jmsapi.Str(m["id"])); err != nil {
 					return render.Failf("%v", err)
 				}
 				return render.Text(&jmsms.LabelDeleted{Deleted: name})

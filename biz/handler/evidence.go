@@ -34,7 +34,6 @@ import (
 	"github.com/yi-nology/jumpserver-mgmt/internal/service"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/oekit/pkg/convert"
 	"github.com/yi-nology/jumpserver-kit/pkg/jmsapi"
 	"github.com/yi-nology/jumpserver-kit/pkg/reg"
 	"github.com/yi-nology/jumpserver-kit/pkg/render"
@@ -137,10 +136,10 @@ func RegisterEvidenceTools(r *reg.Registry, c *repository.Client) {
 			if !matcher.Match(s) {
 				continue
 			}
-			if args.UserName != "" && !repository.UserMatches(convert.AnyToStr(s["user"]), args.UserName) {
+			if args.UserName != "" && !repository.UserMatches(jmsapi.Str(s["user"]), args.UserName) {
 				continue
 			}
-			start := convert.AnyToStr(s["date_start"])
+			start := jmsapi.Str(s["date_start"])
 			if since != "" {
 				if len(start) < 10 || start[:10] < since {
 					continue
@@ -152,7 +151,7 @@ func RegisterEvidenceTools(r *reg.Registry, c *repository.Client) {
 			}
 		}
 		slices.SortStableFunc(evidence, func(a, b cand) int {
-			return strings.Compare(convert.AnyToStr(b.s["date_start"]), convert.AnyToStr(a.s["date_start"]))
+			return strings.Compare(jmsapi.Str(b.s["date_start"]), jmsapi.Str(a.s["date_start"]))
 		})
 		// The evidence list is NOT capped here: the cap applies to the
 		// timeline, and the blind spots are collected from the whole set, so
@@ -164,7 +163,7 @@ func RegisterEvidenceTools(r *reg.Registry, c *repository.Client) {
 		replaysPulled := 0
 		for _, cd := range evidence {
 			s := cd.s
-			sid := convert.AnyToStr(s["id"])
+			sid := jmsapi.Str(s["id"])
 			cmds := bySession[sid]
 			kept := cmds
 			truncated := false

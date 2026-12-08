@@ -13,7 +13,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/oekit/pkg/convert"
 	"github.com/yi-nology/jumpserver-kit/pkg/render"
 
 	"github.com/yi-nology/jumpserver-kit/pkg/jmsapi"
@@ -149,10 +148,10 @@ func IsUUID(s string) bool {
 // when they do not know the exact spelling.
 func MatchesRef(obj map[string]any, ref string) bool {
 	if IsUUID(ref) {
-		return strings.EqualFold(convert.AnyToStr(obj["id"]), ref)
+		return strings.EqualFold(jmsapi.Str(obj["id"]), ref)
 	}
-	if strings.EqualFold(convert.AnyToStr(obj["name"]), ref) {
+	if strings.EqualFold(jmsapi.Str(obj["name"]), ref) {
 		return true
 	}
-	return strings.Contains(strings.ToLower(convert.AnyToStr(obj["name"])), strings.ToLower(ref))
+	return strings.Contains(strings.ToLower(jmsapi.Str(obj["name"])), strings.ToLower(ref))
 }

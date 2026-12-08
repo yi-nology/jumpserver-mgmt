@@ -442,20 +442,25 @@ gather 的只要 `is_sync_account`/`check_risk` ⇒ 发过去也只是被忽略�
   但上游那个分支的 serializer 是 `GatewayWithAccountSecretSerializer`
   （**带账号 secret**）⇒ **别依赖这条路径**，也不要用它去取密钥。
 
-## 34. 嵌套字段为 null 时，`convert.AnyToStr` 会给出 "<nil>"
+## 34. 读嵌套字段一律用 `jmsapi.Str`（历史坑：`<nil>` 曾被当成值）
 
-`convert.AnyToStr(nil)` = `fmt.Sprintf("%v", nil)` = **字符串 `"<nil>"`**，
-而它**不是空串** ⇒ `if zone == ""` 这种判空**抓不住它**。
+⚠️ **上游已经修了一半**：`convert.AnyToStr(nil)` 自 oekit/pkg #295 起返回**空串**
+（此前 = `fmt.Sprintf("%v", nil)` = 字符串 `"<nil>"`）。所以「判空抓不住」这条
+在**今天的版本上对无类型 nil 已不成立**；但两套读取口径仍然不一样，见下。
 
-本轮真实踩到：`Asset.zone` 是 null 时，`jmsapi.Nested(row,"zone","name")`
-返回 nil ⇒ 被当成「区域名叫 `<nil>`」⇒ **每台没归区的机器都被编出了一条假路径**。
+本仓真实踩到过的原形：`Asset.zone` 是 null 时，`jmsapi.Nested(row,"zone","name")`
+返回 nil ⇒ 当时被当成「区域名叫 `<nil>`」⇒ **每台没归区的机器都被编出了一条假路径**
+（`if zone == ""` 抓不住它，因为那四个字符不是空串）。
 
-⇒ **读嵌套字段一律用 `jmsapi.Str`**（它把 `<nil>` 归一成 ""），
-**不要用 `convert.AnyToStr`**。本仓 `jmsapi.Str` 的注释写的就是这件事：
-「一个不存在的字段必须读成不存在」。
+⇒ **读嵌套字段一律用 `jmsapi.Str`**，**不要直调 `convert.AnyToStr`**。今天
+`jmsapi.Str` 比直调多做的两件事：**指针 deref**（非 nil 的 `*string` 之类会被
+`AnyToStr` 渲染成地址 `0x…`）、**`<nil>` 归一**（未覆盖的 nil 指针类型、以及字段值
+恰为字面量 `"<nil>"` 时读成 ""）。口径统一在一处，由
+`internal/arch/fieldreader_test.go` 盯着（扫 biz/handler、internal/repository、
+internal/service、biz/router 四棵树）。
 
-⚠️ 同一个坑在**字段名拼错**时也一样：读不到 ⇒ nil ⇒ `"<nil>"` ⇒
-看起来像有值。
+⚠️ 同一个坑在**字段名拼错**时仍然成立：读不到 ⇒ nil ⇒ 空串还是 `"<nil>"`
+取决于走哪一套读取器 —— 这正是「只留一套」的理由。
 
 ## 35. ACL 三族的 `users`/`assets` 是**选择器对象**，不是列表
 

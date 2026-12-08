@@ -17,8 +17,6 @@ import (
 	"strings"
 
 	"github.com/yi-nology/jumpserver-kit/pkg/jmsapi"
-
-	"github.com/oekit/pkg/convert"
 )
 
 func (c *Client) SessionAssetIDs(ctx context.Context, ref string) ([]string, []map[string]any, error) {
@@ -50,7 +48,7 @@ func (c *Client) SessionAssetIDs(ctx context.Context, ref string) ([]string, []m
 	}
 	slices.Sort(ids)
 	slices.SortStableFunc(meta, func(a, b map[string]any) int {
-		return strings.Compare(convert.AnyToStr(a["id"]), convert.AnyToStr(b["id"]))
+		return strings.Compare(jmsapi.Str(a["id"]), jmsapi.Str(b["id"]))
 	})
 	return ids, meta, nil
 }

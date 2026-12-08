@@ -39,7 +39,6 @@ import (
 	"github.com/yi-nology/jumpserver-mgmt/biz/model/jmsms"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/oekit/pkg/convert"
 	"github.com/yi-nology/jumpserver-kit/pkg/jmsapi"
 	"github.com/yi-nology/jumpserver-kit/pkg/reg"
 	"github.com/yi-nology/jumpserver-kit/pkg/render"
@@ -160,8 +159,8 @@ func RegisterTransferTools(r *reg.Registry, c *repository.Client) {
 				// The asset is a flat "name(address)" label here, so it is
 				// matched on both halves of it rather than on a parsed id --
 				// this endpoint has no asset id field.
-				name := convert.AnyToStr(jmsapi.AssetField(row, "name"))
-				addr := convert.AnyToStr(jmsapi.AssetField(row, "address"))
+				name := jmsapi.Str(jmsapi.AssetField(row, "name"))
+				addr := jmsapi.Str(jmsapi.AssetField(row, "address"))
 				if args.Asset != "" {
 					if !transferAssetMatches(matcher, name, addr, ref) {
 						return false
@@ -172,7 +171,7 @@ func RegisterTransferTools(r *reg.Registry, c *repository.Client) {
 				// types -- the same rule jms_commands_search and jms_sessions_list
 				// use. The endpoint's own filter is iexact against the whole
 				// string, so `user=opsuser` would match nothing.
-				if args.UserName != "" && !repository.UserMatches(convert.AnyToStr(row["user"]), args.UserName) {
+				if args.UserName != "" && !repository.UserMatches(jmsapi.Str(row["user"]), args.UserName) {
 					return false
 				}
 				if direction != "" && !strings.EqualFold(jmsapi.Label(row, "operate"), direction) {
@@ -206,8 +205,8 @@ func RegisterTransferTools(r *reg.Registry, c *repository.Client) {
 		}.Build()
 		notes := []string{}
 		if res.Truncated {
-			notes = append(notes, "showing the newest "+convert.AnyToStr(res.Count)+" of "+
-				convert.AnyToStr(res.Total)+" matching transfers")
+			notes = append(notes, "showing the newest "+jmsapi.Str(res.Count)+" of "+
+				jmsapi.Str(res.Total)+" matching transfers")
 		}
 		// ⚠️ The server's own count is what the collection HOLDS. If more
 		// rows were read than that, the endpoint does not page (it answered
@@ -220,8 +219,8 @@ func RegisterTransferTools(r *reg.Registry, c *repository.Client) {
 		// was transferred" from it would be reporting a gap it never knew
 		// about.
 		if serverTotal > len(rows) {
-			notes = append(notes, "only the newest "+convert.AnyToStr(len(rows))+
-				" of the "+convert.AnyToStr(serverTotal)+" transfers the bastion holds were read; "+
+			notes = append(notes, "only the newest "+jmsapi.Str(len(rows))+
+				" of the "+jmsapi.Str(serverTotal)+" transfers the bastion holds were read; "+
 				"older transfers may exist and are NOT in this answer")
 		}
 		if assetNote != "" {
@@ -352,7 +351,7 @@ var transferDirectionNames = []string{
 // filter that drops everything says so in the note rather than silently
 // answering "no transfers".
 func transferAtOrAfter(stamp any, since string) bool {
-	row := convert.AnyToStr(stamp)
+	row := jmsapi.Str(stamp)
 	if row == "" {
 		return false
 	}

@@ -13,7 +13,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/oekit/pkg/convert"
 	"github.com/yi-nology/jumpserver-kit/pkg/jmsapi"
 )
 
@@ -26,17 +25,17 @@ func (c *Client) PermissionIDByName(ctx context.Context, ref string) (string, er
 		return "", err
 	}
 	for _, p := range rows {
-		if strings.EqualFold(convert.AnyToStr(p["name"]), ref) {
-			return convert.AnyToStr(p["id"]), nil
+		if strings.EqualFold(jmsapi.Str(p["name"]), ref) {
+			return jmsapi.Str(p["id"]), nil
 		}
 	}
 	for _, p := range rows {
-		if strings.Contains(strings.ToLower(convert.AnyToStr(p["name"])), strings.ToLower(ref)) {
-			return convert.AnyToStr(p["id"]), nil
+		if strings.Contains(strings.ToLower(jmsapi.Str(p["name"])), strings.ToLower(ref)) {
+			return jmsapi.Str(p["id"]), nil
 		}
 	}
 	names := slicex.Map(rows, func(p map[string]any) string {
-		return convert.AnyToStr(p["name"])
+		return jmsapi.Str(p["name"])
 	})
 	return "", fmt.Errorf("no such permission: %s (have: %s)", ref, strings.Join(names, ", "))
 }
@@ -61,7 +60,7 @@ func (c *Client) EffectiveAssets(ctx context.Context, perm map[string]any) ([]ma
 	seen := map[string]map[string]any{}
 	for _, a := range jmsapi.AsSlice(perm["assets"]) {
 		if m, ok := a.(map[string]any); ok {
-			seen[convert.AnyToStr(m["id"])] = m
+			seen[jmsapi.Str(m["id"])] = m
 		}
 	}
 	for _, nref := range jmsapi.AsSlice(perm["nodes"]) {
@@ -69,19 +68,19 @@ func (c *Client) EffectiveAssets(ctx context.Context, perm map[string]any) ([]ma
 		if !ok {
 			continue
 		}
-		for _, nid := range tree.Descendants(convert.AnyToStr(nm["id"])) {
+		for _, nid := range tree.Descendants(jmsapi.Str(nm["id"])) {
 			rows, err := c.AssetsUnderNode(ctx, nid)
 			if err != nil {
 				continue
 			}
 			for _, a := range rows {
-				seen[convert.AnyToStr(a["id"])] = a
+				seen[jmsapi.Str(a["id"])] = a
 			}
 		}
 	}
 	out := slices.Collect(maps.Values(seen))
 	slices.SortFunc(out, func(a, b map[string]any) int {
-		return strings.Compare(convert.AnyToStr(a["name"]), convert.AnyToStr(b["name"]))
+		return strings.Compare(jmsapi.Str(a["name"]), jmsapi.Str(b["name"]))
 	})
 	return out, nil
 }

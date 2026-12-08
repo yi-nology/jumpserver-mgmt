@@ -14,8 +14,6 @@ import (
 	"strings"
 
 	"github.com/yi-nology/jumpserver-kit/pkg/jmsapi"
-
-	"github.com/oekit/pkg/convert"
 )
 
 func (c *Client) LabelLookup(ctx context.Context, name, value string) (string, string, error) {
@@ -29,10 +27,10 @@ func (c *Client) LabelLookup(ctx context.Context, name, value string) (string, s
 	}
 	var names []string
 	for _, m := range rows {
-		n := convert.AnyToStr(m["name"])
+		n := jmsapi.Str(m["name"])
 		names = append(names, n)
-		if strings.EqualFold(n, name) && (value == "" || convert.AnyToStr(m["value"]) == value) {
-			return convert.AnyToStr(m["id"]), convert.AnyToStr(m["value"]), nil
+		if strings.EqualFold(n, name) && (value == "" || jmsapi.Str(m["value"]) == value) {
+			return jmsapi.Str(m["id"]), jmsapi.Str(m["value"]), nil
 		}
 	}
 	if len(names) > 0 {
@@ -52,10 +50,10 @@ func (c *Client) RoleLookup(ctx context.Context, ref string) (string, error) {
 	}
 	var names []string
 	for _, m := range rows {
-		n := convert.AnyToStr(m["name"])
+		n := jmsapi.Str(m["name"])
 		names = append(names, n)
 		if strings.EqualFold(n, ref) {
-			return convert.AnyToStr(m["id"]), nil
+			return jmsapi.Str(m["id"]), nil
 		}
 	}
 	return "", fmt.Errorf("no role %q; available: %s", ref, strings.Join(names, ", "))
@@ -68,7 +66,7 @@ func (c *Client) ContentTypeID(ctx context.Context, model string) (int, error) {
 	}
 	var models []string
 	for _, m := range rows {
-		mo := convert.AnyToStr(m["model"])
+		mo := jmsapi.Str(m["model"])
 		models = append(models, mo)
 		if strings.EqualFold(mo, model) {
 			if id, ok := m["id"].(float64); ok {
@@ -133,7 +131,7 @@ func (c *Client) LabelBoundIDs(ctx context.Context, labelID string, ctID int) ([
 	out := make([]string, 0, len(rows))
 	for _, m := range rows {
 		if id, ok := m["id"]; ok && id != nil {
-			out = append(out, convert.AnyToStr(id))
+			out = append(out, jmsapi.Str(id))
 		}
 	}
 	return out, nil

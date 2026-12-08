@@ -12,7 +12,6 @@ import (
 	"os"
 	"strings"
 
-	"github.com/oekit/pkg/convert"
 	"github.com/yi-nology/jumpserver-kit/pkg/jmsapi"
 )
 
@@ -70,7 +69,7 @@ func (c *Client) GatheredUsernames(ctx context.Context, assetID string) map[stri
 		return out
 	}
 	for _, m := range rows {
-		if u := convert.AnyToStr(m["username"]); u != "" {
+		if u := jmsapi.Str(m["username"]); u != "" {
 			out[u] = true
 		}
 	}

@@ -12,8 +12,6 @@ import (
 	"strings"
 
 	"github.com/yi-nology/jumpserver-kit/pkg/jmsapi"
-
-	"github.com/oekit/pkg/convert"
 )
 
 func (c *Client) CommandGroupID(ctx context.Context, ref string) (string, error) {
@@ -26,9 +24,9 @@ func (c *Client) CommandGroupID(ctx context.Context, ref string) (string, error)
 	}
 	names := []string{}
 	for _, g := range rows {
-		names = append(names, convert.AnyToStr(g["name"]))
+		names = append(names, jmsapi.Str(g["name"]))
 		if MatchesRef(g, ref) {
-			return convert.AnyToStr(g["id"]), nil
+			return jmsapi.Str(g["id"]), nil
 		}
 	}
 	slices.Sort(names)

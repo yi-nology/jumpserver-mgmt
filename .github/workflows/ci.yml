@@ -114,7 +114,12 @@ jobs:
           persist-credentials: false
 
       - name: The tool table matches the registry
-        run: python3 kit/script/check_tool_docs.py --policy internal/service/policy/policy.go --count 97 AGENTS.md README.md skills/
+        # ⚠️ 检查器只核 `<!-- tools:* -->` 标记块**之内**的内容（散文不动）。
+        #    docs/CONFIGURATION.md 与 docs/JUMPSERVER-API-NOTES.md 也写了工具数，
+        #    但它们**还没有标记块** ⇒ 此刻这两个参数是空转的：别把它读成
+        #    「那两个文件里的 97 已经被机械盯住」。要给它们牙齿，得先在文件里
+        #    圈出标记块（块内必须提全注册表的每个工具名，否则守卫会判红）。
+        run: python3 kit/script/check_tool_docs.py --policy internal/service/policy/policy.go --count 97 AGENTS.md README.md skills/ docs/CONFIGURATION.md docs/JUMPSERVER-API-NOTES.md
 
   lint:
     name: Lint

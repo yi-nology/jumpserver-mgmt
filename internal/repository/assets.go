@@ -12,7 +12,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/oekit/pkg/convert"
 	"github.com/yi-nology/jumpserver-kit/pkg/jmsapi"
 )
 
@@ -43,7 +42,7 @@ func (c *Client) AssetCreateEndpoint(ctx context.Context, platformID string) (st
 		return "", err
 	}
 	category := jmsapi.Label(p, "category")
-	name := convert.AnyToStr(p["name"])
+	name := jmsapi.Str(p["name"])
 
 	switch category {
 	case "host":
@@ -67,12 +66,12 @@ func (c *Client) PlatformIDByName(ctx context.Context, name string) (string, err
 		return "", err
 	}
 	for _, p := range rows {
-		if strings.EqualFold(convert.AnyToStr(p["name"]), name) {
-			return convert.AnyToStr(p["id"]), nil
+		if strings.EqualFold(jmsapi.Str(p["name"]), name) {
+			return jmsapi.Str(p["id"]), nil
 		}
 	}
 	names := slicex.Map(rows, func(p map[string]any) string {
-		return convert.AnyToStr(p["name"])
+		return jmsapi.Str(p["name"])
 	})
 	slices.Sort(names)
 	return "", fmt.Errorf("no such platform: %s (known: %s)", name, strings.Join(names, ", "))

@@ -12,7 +12,6 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/oagentkit/guardx/toolfail"
-	"github.com/oekit/pkg/convert"
 
 	"github.com/yi-nology/jumpserver-kit/model/jms"
 	"github.com/yi-nology/jumpserver-kit/pkg/errs"
@@ -370,7 +369,7 @@ func RegisterStatusTools(r *reg.Registry, c *repository.Client) {
 		// The endpoint ignores page_size and answers with its own cap of
 		// 200 rows, so the caller's limit is applied on this side; the
 		// normalized page_size still goes out for deployments that honour it.
-		q := url.Values{"page_size": {convert.AnyToStr(render.NormLimit(args.Limit, 50, 200))}, "ordering": {"-date_created"}}
+		q := url.Values{"page_size": {jmsapi.Str(render.NormLimit(args.Limit, 50, 200))}, "ordering": {"-date_created"}}
 		rows, err := c.ListQuery(ctx, jmsapi.ResPermissions, q)
 		if err != nil {
 			return render.Err(err)
@@ -398,8 +397,8 @@ func RegisterStatusTools(r *reg.Registry, c *repository.Client) {
 			Max:   200,
 		}.Build()
 		if res.Truncated {
-			res.Note = "showing the first " + convert.AnyToStr(res.Count) + " of " +
-				convert.AnyToStr(res.Total) + " permissions"
+			res.Note = "showing the first " + jmsapi.Str(res.Count) + " of " +
+				jmsapi.Str(res.Total) + " permissions"
 		}
 		return render.Text(res)
 	})

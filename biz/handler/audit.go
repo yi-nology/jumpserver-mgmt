@@ -51,7 +51,7 @@ func RegisterAuditTools(r *reg.Registry, c *repository.Client) {
 				if !matcher.Match(s) {
 					return false
 				}
-				if args.UserName != "" && !repository.UserMatches(convert.AnyToStr(s["user"]), args.UserName) {
+				if args.UserName != "" && !repository.UserMatches(jmsapi.Str(s["user"]), args.UserName) {
 					return false
 				}
 				if args.SearchRef != "" {
@@ -59,8 +59,8 @@ func RegisterAuditTools(r *reg.Registry, c *repository.Client) {
 					// The flat "name(address)" label carries both halves, so match
 					// against it whole rather than against a parsed field that this
 					// endpoint does not provide.
-					blob := strings.ToLower(convert.AnyToStr(s["asset"]) + " " + convert.AnyToStr(s["user"]) +
-						" " + convert.AnyToStr(s["account"]))
+					blob := strings.ToLower(jmsapi.Str(s["asset"]) + " " + jmsapi.Str(s["user"]) +
+						" " + jmsapi.Str(s["account"]))
 					if !strings.Contains(blob, q) {
 						return false
 					}
@@ -177,8 +177,8 @@ func RegisterAuditTools(r *reg.Registry, c *repository.Client) {
 		// to guess whether a field exists: count is what came back, total is
 		// how many matched, truncated says whether the list was cut.
 		if res.Truncated {
-			res.Note = "showing the newest " + convert.AnyToStr(res.Count) + " of " +
-				convert.AnyToStr(res.Total) + " matching commands"
+			res.Note = "showing the newest " + jmsapi.Str(res.Count) + " of " +
+				jmsapi.Str(res.Total) + " matching commands"
 		}
 		return render.Text(res)
 	})
@@ -198,7 +198,7 @@ func RegisterAuditTools(r *reg.Registry, c *repository.Client) {
 			q.Set("username", args.UserName)
 		}
 		if args.Success != nil {
-			q.Set("success", convert.AnyToStr(*args.Success))
+			q.Set("success", jmsapi.Str(*args.Success))
 		}
 		// listAll, not a one-shot page_size request: the endpoint ignores
 		// page_size and answers with its own cap of 200 rows, so the limit has
@@ -219,12 +219,12 @@ func RegisterAuditTools(r *reg.Registry, c *repository.Client) {
 				// uses remote_addr / datetime and a labelled object. Reading the
 				// login log under the operate-log names silently yields nulls.
 				return jmsms.LoginLogSummary{
-					Username:    jms.Opt(convert.AnyToStr(l["username"])),
+					Username:    jms.Opt(jmsapi.Str(l["username"])),
 					Success:     jms.OptBool(jmsapi.Label(l, "status") == "success"),
 					Backend:     jms.Opt(jmsapi.FieldName(l, "backend")),
-					RemoteAddr:  jms.Opt(convert.AnyToStr(l["ip"])),
-					UserAgent:   jms.Opt(jmsapi.Truncate(convert.AnyToStr(l["user_agent"]), 120)),
-					DateCreated: jms.Opt(convert.AnyToStr(l["datetime"])),
+					RemoteAddr:  jms.Opt(jmsapi.Str(l["ip"])),
+					UserAgent:   jms.Opt(jmsapi.Truncate(jmsapi.Str(l["user_agent"]), 120)),
+					DateCreated: jms.Opt(jmsapi.Str(l["datetime"])),
 				}
 			},
 			Limit: args.Limit,
@@ -232,8 +232,8 @@ func RegisterAuditTools(r *reg.Registry, c *repository.Client) {
 			Max:   200,
 		}.Build()
 		if res.Truncated {
-			res.Note = "showing the first " + convert.AnyToStr(res.Count) + " of " +
-				convert.AnyToStr(res.Total) + " login rows; narrow with user or success"
+			res.Note = "showing the first " + jmsapi.Str(res.Count) + " of " +
+				jmsapi.Str(res.Total) + " login rows; narrow with user or success"
 		}
 		return render.Text(res)
 	})

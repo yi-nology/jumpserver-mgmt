@@ -166,10 +166,15 @@ hz 的 `router.go` / `router_gen.go` 在这里没有对应物：HTTP 面的路�
   截断的实现在 kit 的 `pkg/textx` **只此一份**（rune 边界那三行出过三次 UTF-8 事故），
   `jmsapi.Truncate` / 留痕的 `clip`/`truncate` 都是它的薄壳，只是后缀语义不同。
   ⚠️ **取线上字段用 `jmsapi` 的那组转换函数，不要直接 `convert.AnyToStr`**：
-  `convert.AnyToStr(nil)` 返回的是字符串 `"<nil>"` —— 它长得像个值，过得了
-  schema 校验，最后以一个不存在的名字送到模型面前。`jmsapi.Str` / `FieldStr` /
-  `FieldBool` / `FieldInt32` 把「没有」和「有」分开（线上数字是 float64，
-  进契约前要转 int32）。
+  这是**口径统一**，不是修 bug —— 上游 `convert.AnyToStr` 自 oekit/pkg #295 起
+  对 nil 已经返回空串（此前才渲染成 `"<nil>"`；本仓 `internal/repository/commands.go`
+  的注释记着这次收编）。直调它少的是 `jmsapi.Str` 多做的两件事：**指针 deref**
+  （非 nil 的 `*string` 之类会被渲染成地址 `0x…`，既不是值也不是缺席）与
+  **`<nil>` 归一**（未覆盖的 nil 指针类型、字段值恰为字面量 `"<nil>"` 时读成空串）。
+  同一行里一半字段走 `Str`、一半走 `AnyToStr`，缺席的渲染方式就不一致 ——
+  两套读取口径并存比一种更糟，所以有守卫盯着（`internal/arch/fieldreader_test.go`）。
+  `jmsapi.Str` / `FieldStr` / `FieldBool` / `FieldInt32` 还把「没有」和「有」分开
+  （线上数字是 float64，进契约前要转 int32）。
 
 ### 2.2 v4 与 v5：差异只有一处
 

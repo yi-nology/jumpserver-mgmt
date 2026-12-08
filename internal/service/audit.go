@@ -20,6 +20,7 @@ package service
 import (
 	"github.com/oekit/pkg/convert"
 	"github.com/yi-nology/jumpserver-kit/model/jms"
+	"github.com/yi-nology/jumpserver-kit/pkg/jmsapi"
 
 	"github.com/yi-nology/jumpserver-mgmt/biz/model/jmsms"
 )
@@ -35,9 +36,9 @@ func SessionErrorReason(s map[string]any) string {
 		return ""
 	}
 	if mm, ok := e.(map[string]any); ok {
-		return convert.AnyToStr(mm["value"])
+		return jmsapi.Str(mm["value"])
 	}
-	return convert.AnyToStr(e)
+	return jmsapi.Str(e)
 }
 
 // HasAuditValue reports whether a session carries real audit value.

@@ -31,8 +31,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/oekit/pkg/convert"
-
 	"github.com/yi-nology/jumpserver-kit/pkg/jmsapi"
 )
 
@@ -41,7 +39,7 @@ import (
 // It returns the line that matched, so the answer can name it ("rm -rf was
 // matched by the rule 'rm'") instead of only saying yes.
 func MatchCommandGroup(input string, group map[string]any) (string, bool) {
-	content := convert.AnyToStr(group["content"])
+	content := jmsapi.Str(group["content"])
 	if strings.TrimSpace(content) == "" {
 		return "", false
 	}

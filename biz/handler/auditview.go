@@ -27,7 +27,6 @@ import (
 	"github.com/yi-nology/jumpserver-mgmt/biz/model/jmsms"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/oekit/pkg/convert"
 	"github.com/yi-nology/jumpserver-kit/model/jms"
 	"github.com/yi-nology/jumpserver-kit/pkg/jmsapi"
 	"github.com/yi-nology/jumpserver-kit/pkg/reg"
@@ -75,7 +74,7 @@ func RegisterAuditViewTools(r *reg.Registry, c *repository.Client) {
 				continue
 			}
 			rawAccounts = append(rawAccounts, a)
-			accountNames = append(accountNames, convert.AnyToStr(a["username"]))
+			accountNames = append(accountNames, jmsapi.Str(a["username"]))
 			accounts = append(accounts, jmsms.AccountSummary{
 				Username:      jmsapi.Str(a["username"]),
 				Name:          jmsapi.FieldStr(a["name"]),
@@ -108,7 +107,7 @@ func RegisterAuditViewTools(r *reg.Registry, c *repository.Client) {
 			// Reading the list would report "nobody can reach this asset" for
 			// every asset on the bastion.
 			var detail map[string]any
-			if err := c.Get(ctx, jmsapi.ResPermissions, convert.AnyToStr(p["id"]), &detail); err != nil {
+			if err := c.Get(ctx, jmsapi.ResPermissions, jmsapi.Str(p["id"]), &detail); err != nil {
 				continue
 			}
 			// Coverage has to consider the node SUBTREE: a permission on
@@ -124,19 +123,19 @@ func RegisterAuditViewTools(r *reg.Registry, c *repository.Client) {
 			holders := []string{}
 			for _, u := range jmsapi.AsSlice(detail["users"]) {
 				if m, ok := u.(map[string]any); ok {
-					holders = append(holders, convert.AnyToStr(m["name"]))
+					holders = append(holders, jmsapi.Str(m["name"]))
 				}
 			}
 			for _, g := range jmsapi.AsSlice(detail["user_groups"]) {
 				if m, ok := g.(map[string]any); ok {
-					holders = append(holders, "group:"+convert.AnyToStr(m["name"]))
+					holders = append(holders, "group:"+jmsapi.Str(m["name"]))
 				}
 			}
 			slices.Sort(holders)
 			accts := asStringSlice(detail["accounts"])
 			judged := service.JudgeGrant(accts, accountNames)
 			grants = append(grants, jmsms.PermissionGrant{
-				Permission: convert.AnyToStr(p["name"]),
+				Permission: jmsapi.Str(p["name"]),
 				Users:      holders,
 				Accounts:   accts,
 				Note:       jms.Opt(judged.Note),
@@ -156,12 +155,12 @@ func RegisterAuditViewTools(r *reg.Registry, c *repository.Client) {
 			if m, ok := p.(map[string]any); ok {
 				port := ""
 				if v, ok := m["port"]; ok {
-					port = convert.AnyToStr(v)
+					port = jmsapi.Str(v)
 				}
 				if port != "" && port != "0" {
-					protocols = append(protocols, convert.AnyToStr(m["name"])+":"+port)
+					protocols = append(protocols, jmsapi.Str(m["name"])+":"+port)
 				} else {
-					protocols = append(protocols, convert.AnyToStr(m["name"]))
+					protocols = append(protocols, jmsapi.Str(m["name"]))
 				}
 			}
 		}

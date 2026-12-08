@@ -43,7 +43,6 @@ import (
 	"github.com/yi-nology/jumpserver-mgmt/biz/model/jmsms"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/oekit/pkg/convert"
 	"github.com/yi-nology/jumpserver-kit/pkg/errs"
 	"github.com/yi-nology/jumpserver-kit/pkg/jmsapi"
 	"github.com/yi-nology/jumpserver-kit/pkg/reg"
@@ -136,7 +135,7 @@ func registerAutomationListTool(r *reg.Registry, c *repository.Client) {
 			Rows: rows,
 			Keep: func(row map[string]any) bool {
 				return args.Search == "" ||
-					strings.Contains(strings.ToLower(convert.AnyToStr(row["name"])), strings.ToLower(args.Search))
+					strings.Contains(strings.ToLower(jmsapi.Str(row["name"])), strings.ToLower(args.Search))
 			},
 			Map:   automationRow,
 			Less:  func(a, b jmsms.AccountAutomation) bool { return a.GetName() < b.GetName() },
@@ -378,15 +377,15 @@ func registerAutomationExecutionsTool(r *reg.Registry, c *repository.Client) {
 		}
 		notes := []string{}
 		if res.Truncated {
-			notes = append(notes, "showing the newest "+convert.AnyToStr(res.Count)+" of "+
-				convert.AnyToStr(res.Total)+" executions")
+			notes = append(notes, "showing the newest "+jmsapi.Str(res.Count)+" of "+
+				jmsapi.Str(res.Total)+" executions")
 		}
 		if failed > 0 {
 			// ⚠️ The reason is NOT available: the upstream execution
 			// serializer exposes neither `result` nor `summary`. Saying
 			// "failed" without saying that is what makes a caller go
 			// looking for the reason in the wrong place.
-			notes = append(notes, convert.AnyToStr(failed)+" execution(s) failed; "+
+			notes = append(notes, jmsapi.Str(failed)+" execution(s) failed; "+
 				"the bastion's API does not expose the reason")
 			// And the per-account records say WHERE it stopped: the
 			// bastion creates one record per account as it starts on it,
@@ -464,12 +463,12 @@ func registerAutomationRecordsTool(r *reg.Registry, c *repository.Client) {
 		res := render.ListSpec[map[string]any, jmsms.AccountAutomationRecord]{
 			Rows: rows,
 			Keep: func(row map[string]any) bool {
-				asset := convert.AnyToStr(row["asset"])
+				asset := jmsapi.Str(row["asset"])
 				name, addr := jmsapi.SplitAssetLabel(asset)
 				return matcher.MatchNameAddress(name, addr)
 			},
 			Map: func(row map[string]any) jmsms.AccountAutomationRecord {
-				name, addr := jmsapi.SplitAssetLabel(convert.AnyToStr(row["asset"]))
+				name, addr := jmsapi.SplitAssetLabel(jmsapi.Str(row["asset"]))
 				return jmsms.AccountAutomationRecord{
 					ID:           jmsapi.FieldStr(row["id"]),
 					Asset:        jmsapi.FieldStr(name),
@@ -507,20 +506,20 @@ func resolveAutomationPlan(ctx context.Context, c *repository.Client, family, re
 		return "", "", err
 	}
 	for _, row := range rows {
-		rid := convert.AnyToStr(row["id"])
+		rid := jmsapi.Str(row["id"])
 		if rid == ref {
-			return rid, convert.AnyToStr(row["name"]), nil
+			return rid, jmsapi.Str(row["name"]), nil
 		}
 	}
 	var matches []map[string]any
 	for _, row := range rows {
-		if convert.AnyToStr(row["name"]) == ref {
+		if jmsapi.Str(row["name"]) == ref {
 			matches = append(matches, row)
 		}
 	}
 	switch len(matches) {
 	case 1:
-		return convert.AnyToStr(matches[0]["id"]), convert.AnyToStr(matches[0]["name"]), nil
+		return jmsapi.Str(matches[0]["id"]), jmsapi.Str(matches[0]["name"]), nil
 	case 0:
 		return "", "", fmt.Errorf("no %s automation plan named %q on this bastion", family, ref)
 	default:

@@ -36,7 +36,6 @@ import (
 	"github.com/yi-nology/jumpserver-mgmt/biz/model/jmsms"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/oekit/pkg/convert"
 	"github.com/yi-nology/jumpserver-kit/pkg/jmsapi"
 	"github.com/yi-nology/jumpserver-kit/pkg/reg"
 	"github.com/yi-nology/jumpserver-kit/pkg/render"
@@ -53,13 +52,14 @@ func RegisterNetworkTools(r *reg.Registry, c *repository.Client) {
 //
 // ⚠️ The zone is a nested object {"id","name"} that is NULL on most
 // assets -- and a null nested object read through jmsapi.Nested comes
-// back as an untyped nil, which convert.AnyToStr renders as the four
-// characters "<nil>". That string is not empty, so a check like
-// `if zone == ""` would NOT catch it: the asset would be reported as
-// belonging to a zone called "<nil>", and every machine with no zone
-// would be given an invented route.
+// back as an untyped nil. The read goes through jmsapi.Str, which maps
+// that to "" and derefs pointers (the raw converter renders a non-nil
+// *string as an address).
 //
-// ⇒ The read goes through jmsapi.Str, which maps that to "".
+// ⚠️ 历史坑：这条读法以前走 convert.AnyToStr，nil 被渲染成四个字符
+// "<nil>" —— 不是空串，所以 `if zone == ""` 抓不住它，每台没归区的机器
+// 都被编出了一条假路径。上游自 oekit/pkg #295 起让 AnyToStr(nil) 返回空串，
+// 但两套读取口径仍然不同（指针、字面量 "<nil>"），所以读法留在 jmsapi.Str。
 func zoneNameOf(row map[string]any) string {
 	return jmsapi.Str(jmsapi.Nested(row, "zone", "name"))
 }
@@ -115,11 +115,11 @@ func registerZonesTool(r *reg.Registry, c *repository.Client) {
 				if args.Search == "" {
 					return true
 				}
-				name := convert.AnyToStr(row["name"])
+				name := jmsapi.Str(row["name"])
 				return strings.Contains(strings.ToLower(name), strings.ToLower(args.Search))
 			},
 			Map: func(row map[string]any) jmsms.NetZone {
-				name := convert.AnyToStr(row["name"])
+				name := jmsapi.Str(row["name"])
 				return jmsms.NetZone{
 					ID:           jmsapi.FieldStr(row["id"]),
 					Name:         jmsapi.FieldStr(name),
@@ -169,8 +169,8 @@ func registerGatewaysTool(r *reg.Registry, c *repository.Client) {
 		res := render.ListSpec[map[string]any, jmsms.NetGateway]{
 			Rows: rows,
 			Keep: func(row map[string]any) bool {
-				name := convert.AnyToStr(row["name"])
-				addr := convert.AnyToStr(row["address"])
+				name := jmsapi.Str(row["name"])
+				addr := jmsapi.Str(row["address"])
 				zone := zoneNameOf(row)
 				zoneID := zoneIDOf(row)
 				if zoneFilter != "" &&
@@ -192,8 +192,8 @@ func registerGatewaysTool(r *reg.Registry, c *repository.Client) {
 			Map: func(row map[string]any) jmsms.NetGateway {
 				return jmsms.NetGateway{
 					ID:             jmsapi.FieldStr(row["id"]),
-					Name:           jmsapi.FieldStr(convert.AnyToStr(row["name"])),
-					Address:        jmsapi.FieldStr(convert.AnyToStr(row["address"])),
+					Name:           jmsapi.FieldStr(row["name"]),
+					Address:        jmsapi.FieldStr(row["address"]),
 					Zone:           jmsapi.FieldStr(zoneNameOf(row)),
 					Connectivity:   jmsapi.FieldStr(jmsapi.Label(row, "connectivity")),
 					AccountsAmount: jmsapi.FieldInt32(row["accounts_amount"]),
@@ -219,7 +219,7 @@ func registerGatewaysTool(r *reg.Registry, c *repository.Client) {
 			}
 		}
 		if down > 0 {
-			notes = append(notes, convert.AnyToStr(down)+" gateway(s) report connectivity=err")
+			notes = append(notes, jmsapi.Str(down)+" gateway(s) report connectivity=err")
 		}
 		res.Note = strings.Join(notes, "; ")
 		return render.Text(res)
@@ -254,8 +254,8 @@ func registerNetPathTool(r *reg.Registry, c *repository.Client) {
 		assetID := ids[0]
 		name, address := "", ""
 		if len(meta) > 0 {
-			name = convert.AnyToStr(meta[0]["name"])
-			address = convert.AnyToStr(meta[0]["address"])
+			name = jmsapi.Str(meta[0]["name"])
+			address = jmsapi.Str(meta[0]["address"])
 		}
 
 		// The asset's own record carries the zone.
@@ -301,7 +301,7 @@ func registerNetPathTool(r *reg.Registry, c *repository.Client) {
 			if zoneIDOf(row) != zoneID {
 				continue
 			}
-			gwName := convert.AnyToStr(row["name"])
+			gwName := jmsapi.Str(row["name"])
 			gateways = append(gateways, gwName)
 			conn := jmsapi.Label(row, "connectivity")
 			note := "the hop this machine is reached through"
@@ -339,7 +339,7 @@ func registerNetPathTool(r *reg.Registry, c *repository.Client) {
 			return render.Failf("%v", err)
 		}
 		for _, z := range zoneRows {
-			if convert.AnyToStr(z["id"]) == zoneID {
+			if jmsapi.Str(z["id"]) == zoneID {
 				res.ZoneAssetsAmount = jmsapi.FieldInt32(z["assets_amount"])
 				break
 			}

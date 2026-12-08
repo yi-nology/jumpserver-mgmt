@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/oekit/pkg/convert"
 	"github.com/yi-nology/jumpserver-kit/model/jms"
 	"github.com/yi-nology/jumpserver-kit/pkg/jmsapi"
 	"github.com/yi-nology/jumpserver-kit/pkg/reg"
@@ -252,16 +251,16 @@ func RegisterJobTools(r *reg.Registry, c *repository.Client) {
 				if args.Search == "" {
 					return true
 				}
-				material := convert.AnyToStr(e["material"])
+				material := jmsapi.Str(e["material"])
 				return strings.Contains(strings.ToLower(material), strings.ToLower(args.Search))
 			},
 			Map: func(e map[string]any) jmsms.JobExecutionSummary {
 				return jmsms.JobExecutionSummary{
-					TaskID:    jms.Opt(convert.AnyToStr(e["id"])),
+					TaskID:    jms.Opt(jmsapi.Str(e["id"])),
 					IsSuccess: runSucceeded(e),
 					Summary:   jobSummary(e["summary"]),
-					DateStart: jms.Opt(convert.AnyToStr(e["date_start"])),
-					Material:  jms.Opt(jmsapi.Truncate(convert.AnyToStr(e["material"]), 200)),
+					DateStart: jms.Opt(jmsapi.Str(e["date_start"])),
+					Material:  jms.Opt(jmsapi.Truncate(jmsapi.Str(e["material"]), 200)),
 				}
 			},
 			Less:  func(a, b jmsms.JobExecutionSummary) bool { return a.GetDateStart() > b.GetDateStart() },
@@ -298,7 +297,7 @@ func RegisterJobTools(r *reg.Registry, c *repository.Client) {
 		}
 		return render.Text(&jmsms.JobStopped{
 			Stopped:  args.TaskID,
-			Response: jms.Opt(convert.AnyToStr(out)),
+			Response: jms.Opt(jmsapi.Str(out)),
 		})
 	})
 
@@ -353,11 +352,11 @@ func RegisterJobAuditTool(r *reg.Registry, c *repository.Client) {
 		}
 		byTask := map[string]map[string]any{}
 		for _, e := range execs {
-			byTask[convert.AnyToStr(e["id"])] = e
+			byTask[jmsapi.Str(e["id"])] = e
 		}
 		byLogID := map[string]map[string]any{}
 		for _, l := range logs {
-			byLogID[convert.AnyToStr(l["id"])] = l
+			byLogID[jmsapi.Str(l["id"])] = l
 		}
 
 		type execRow struct {
@@ -374,9 +373,9 @@ func RegisterJobAuditTool(r *reg.Registry, c *repository.Client) {
 		}
 		var picked []execRow
 		for _, l := range logs {
-			command := convert.AnyToStr(l["material"])
-			created := convert.AnyToStr(l["date_created"])
-			creator := convert.AnyToStr(l["creator_name"])
+			command := jmsapi.Str(l["material"])
+			created := jmsapi.Str(l["date_created"])
+			creator := jmsapi.Str(l["creator_name"])
 			if since != "" {
 				if len(created) < 10 || created[:10] < since {
 					continue
@@ -391,12 +390,12 @@ func RegisterJobAuditTool(r *reg.Registry, c *repository.Client) {
 			ok, _ := l["is_success"].(bool)
 			fin, _ := l["is_finished"].(bool)
 			picked = append(picked, execRow{
-				id: convert.AnyToStr(l["id"]), created: created, creator: creator,
+				id: jmsapi.Str(l["id"]), created: created, creator: creator,
 				command: command, success: ok, finished: fin,
-				taskID:  convert.AnyToStr(l["task_id"]),
-				cost:    convert.AnyToStr(l["time_cost"]),
-				started: convert.AnyToStr(l["date_start"]),
-				ended:   convert.AnyToStr(l["date_finished"]),
+				taskID:  jmsapi.Str(l["task_id"]),
+				cost:    jmsapi.Str(l["time_cost"]),
+				started: jmsapi.Str(l["date_start"]),
+				ended:   jmsapi.Str(l["date_finished"]),
 			})
 		}
 		slices.SortStableFunc(picked, func(a, b execRow) int {
@@ -526,18 +525,18 @@ func jobDefinitions(ctx context.Context, c *repository.Client, filter string) []
 	}
 	out := []*jmsms.JobAuditDefinition{}
 	for _, j := range rows {
-		name := convert.AnyToStr(j["name"])
+		name := jmsapi.Str(j["name"])
 		if filter != "" && !strings.Contains(strings.ToLower(name), strings.ToLower(filter)) {
 			continue
 		}
 		entry := &jmsms.JobAuditDefinition{
 			Name:      jms.Opt(name),
-			CreatedBy: jms.Opt(convert.AnyToStr(j["created_by"])),
-			LastRun:   jms.Opt(convert.AnyToStr(j["date_last_run"])),
+			CreatedBy: jms.Opt(jmsapi.Str(j["created_by"])),
+			LastRun:   jms.Opt(jmsapi.Str(j["date_last_run"])),
 			// The bastion says "True"/"False" here, not a boolean.
-			Periodic:    jms.Opt(convert.AnyToStr(j["is_periodic_display"])),
-			Interval:    jms.Opt(convert.AnyToStr(j["interval"])),
-			CommandHead: jms.Opt(jmsapi.Truncate(redactSecrets(convert.AnyToStr(j["args"])), 400)),
+			Periodic:    jms.Opt(jmsapi.Str(j["is_periodic_display"])),
+			Interval:    jms.Opt(jmsapi.Str(j["interval"])),
+			CommandHead: jms.Opt(jmsapi.Truncate(redactSecrets(jmsapi.Str(j["args"])), 400)),
 		}
 		// The summary is the bastion's own free structure; only its numeric
 		// keys are kept, so the contract can say what they are.
@@ -577,7 +576,7 @@ func jobSummary(v any) *jmsms.JobAuditHosts {
 	redacted := map[string]string{}
 	if fails, ok := m["failures"].(map[string]any); ok {
 		for host, reason := range fails {
-			redacted[host] = jmsapi.Truncate(redactSecrets(convert.AnyToStr(reason)), 400)
+			redacted[host] = jmsapi.Truncate(redactSecrets(jmsapi.Str(reason)), 400)
 		}
 	}
 	// "dark" is the recap's own name for the hosts that could not even be

@@ -13,7 +13,7 @@
 | 仓库 | 是什么 | 工具数 |
 |---|---|---|
 | **`yi-nology/jumpserver-mgmt`**（本仓） | **管理面**：资产 / 账号 / 授权 / 连通性 / 命令过滤 / 标签 / 审计 / 登录策略 | 97 |
-| [`yi-nology/jumpserver-exec`](https://github.com/yi-nology/jumpserver-exec) | **执行面**：经堡垒机 koko(2222) 在受管机器上跑命令、传文件 | 15 |
+| [`yi-nology/jumpserver-exec`](https://github.com/yi-nology/jumpserver-exec) | **执行面**：经堡垒机 koko(2222) 在受管机器上跑命令、传文件 | 19 |
 | [`yi-nology/jumpserver-kit`](https://github.com/yi-nology/jumpserver-kit) | 共用底座：协议层 / 门禁 / 输出契约 / 留痕 / 脱敏（**是库，不是服务**） | — |
 
 **AI 访问机器一律经堡垒机**，不接受直连 SSH —— 直连会丢审计录像。
@@ -35,7 +35,7 @@ PrivateToken 在堡垒机上拿：v5 是 `设置 → API 授权`，v4 是 `用�
 ### 2.1 安装
 
 ```bash
-# 方式一：go install（需要 Go 1.26+）
+# 方式一：go install（需要 Go 1.27+）
 go install github.com/yi-nology/jumpserver-mgmt@latest
 
 # 方式二：release 二进制（见 Releases 页）
@@ -143,7 +143,7 @@ jumpserver-mgmt --doctor   # 接线 + 堡垒机配置体检
 少的是「能用」的那部分。
 
 ⚠️ **执行面不一样**：它有一个工具（`jmsx_inventory`，查资产清单）需要 REST
-client ⇒ 没有 `JUMPSERVER_TOKEN` 时它**不注册** ⇒ 执行面是 14 而不是 15。
+client ⇒ 没有 `JUMPSERVER_TOKEN` 时它**不注册** ⇒ 执行面是 18 而不是 19。
 
 ---
 

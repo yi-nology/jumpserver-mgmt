@@ -141,8 +141,8 @@ func RegisterAccountWriteTools(r *reg.Registry, c *repository.Client) {
 		// usable, and the secret can never be re-read to prove it.
 		//
 		// The fields are read with the protocol helpers, not with
-		// convert.AnyToStr: a field the bastion did not send has to stay
-		// absent, because "<nil>" is a string that looks like a value.
+		// convert.AnyToStr: one reader vocabulary for the whole repo
+		// (jmsapi.Str also derefs pointers and normalises "<nil>").
 		id := jmsapi.Str(out["id"])
 		var back map[string]any
 		if err := c.Get(ctx, jmsapi.ResAccounts, id, &back); err != nil {

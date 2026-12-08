@@ -88,20 +88,20 @@ func replayBytesOpt(v any) *int64 {
 }
 
 func (t *touchAsset) add(s map[string]any, cmdCount int) {
-	start := convert.AnyToStr(s["date_start"])
+	start := jmsapi.Str(s["date_start"])
 	if t.first == "" || start < t.first {
 		t.first = start
 	}
 	t.last = max(t.last, start)
 	t.total++
 	if s["user"] != nil {
-		t.users[convert.AnyToStr(s["user"])] = true
+		t.users[jmsapi.Str(s["user"])] = true
 	}
 	if s["account"] != nil {
-		t.accounts[convert.AnyToStr(s["account"])] = true
+		t.accounts[jmsapi.Str(s["account"])] = true
 	}
-	if s["remote_addr"] != nil && convert.AnyToStr(s["remote_addr"]) != "" {
-		t.ips[convert.AnyToStr(s["remote_addr"])] = true
+	if s["remote_addr"] != nil && jmsapi.Str(s["remote_addr"]) != "" {
+		t.ips[jmsapi.Str(s["remote_addr"])] = true
 	}
 	if p := jmsapi.FieldName(s, "protocol"); p != "" {
 		t.protocols[p] = true
@@ -169,10 +169,10 @@ func aggregateTouch(sessions []map[string]any, cmdCount map[string]int, lastInpu
 		if !matcher.Match(s) {
 			continue
 		}
-		if userFilter != "" && !repository.UserMatches(convert.AnyToStr(s["user"]), userFilter) {
+		if userFilter != "" && !repository.UserMatches(jmsapi.Str(s["user"]), userFilter) {
 			continue
 		}
-		start := convert.AnyToStr(s["date_start"])
+		start := jmsapi.Str(s["date_start"])
 		if since != "" {
 			if len(start) < 10 || start[:10] < since {
 				continue
@@ -193,10 +193,10 @@ func aggregateTouch(sessions []map[string]any, cmdCount map[string]int, lastInpu
 			}
 			buckets[id] = b
 		}
-		uid := convert.AnyToStr(s["id"])
+		uid := jmsapi.Str(s["id"])
 		n := cmdCount[uid]
 		b.add(s, n)
-		u := convert.AnyToStr(s["user"])
+		u := jmsapi.Str(s["user"])
 		res.UserSessions[u]++
 		if res.UserAssets[u] == nil {
 			res.UserAssets[u] = map[string]bool{}
