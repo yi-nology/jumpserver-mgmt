@@ -1,0 +1,60 @@
+{
+  "id": "jumpserver-mgmt",
+  "name": "JumpServer 管理面",
+  "icon": "",
+  "version": "0.18.0",
+  "author": "yi-nology",
+  "summary": "管理 JumpServer 堡垒机自身：资产、账号、授权、命令过滤、审计检索与有效权限核查。（JumpServer Mgmt）",
+  "homepage": "https://github.com/yi-nology/jumpserver-mgmt",
+  "kind": "composite",
+  "components": {
+    "skills": [
+      {
+        "id": "jumpserver-ops",
+        "path": "skills/jumpserver-ops"
+      },
+      {
+        "id": "jms-access-review",
+        "path": "skills/jms-access-review"
+      },
+      {
+        "id": "jms-onboarding",
+        "path": "skills/jms-onboarding"
+      }
+    ],
+    "mcp": [
+      {
+        "id": "mgmt",
+        "type": "local",
+        "command": [
+          "__BINARY__"
+        ],
+        "env": {
+          "JUMPSERVER_URL": "${secret.JUMPSERVER_URL}",
+          "JUMPSERVER_TOKEN": "${secret.JUMPSERVER_TOKEN}"
+        }
+      }
+    ]
+  },
+  "auth": [
+    {
+      "key": "JUMPSERVER_URL",
+      "kind": "apikey",
+      "provider": "jumpserver",
+      "label": "JumpServer 部署根地址（如 http://10.10.30.41，不带 /api/v1 与结尾斜杠）"
+    },
+    {
+      "key": "JUMPSERVER_TOKEN",
+      "kind": "apikey",
+      "provider": "jumpserver",
+      "label": "PrivateToken（管理面权限面；v5 在 设置 → API 授权 签发）",
+      "helpUrl": "https://github.com/yi-nology/jumpserver-mgmt/blob/main/docs/CONFIGURATION.md"
+    }
+  ],
+  "permissions": [
+    "读取并修改你部署的 JumpServer 堡垒机配置：资产、账号、授权、命令过滤、标签、登录策略",
+    "检索审计数据：会话、命令、登录与操作日志、文件传输留痕、取证时间线",
+    "一切写操作须显式 confirm 才会生效；JMS_READ_ONLY=1 时只留只读工具",
+    "每次调用留一行 JSONL 留痕（参数与错误按词表脱敏）；凭据只留在本机配置，不随插件上传"
+  ]
+}

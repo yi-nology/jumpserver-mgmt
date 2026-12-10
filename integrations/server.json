@@ -7,5 +7,6 @@
   "token_env": "JUMPSERVER_TOKEN",
   "token_key": "JUMPSERVER_TOKEN",
   "probe": {"tool": "jms_assets_list", "args": {"limit": 2}},
+  "mimo": {"plugin_id": "jumpserver-mgmt", "mcp_id": "mgmt"},
   "notes": "工具数由 internal/service/policy/policy_test.go 钉住（97）。本文件只服务集成脚本，不复制那份断言。"
 }
