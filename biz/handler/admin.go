@@ -727,7 +727,7 @@ func RegisterAssetWriteTools(r *reg.Registry, c *repository.Client) {
 	})
 
 	type assetDeleteArgs struct {
-		Asset   string `json:"asset"`
+		Asset   string `json:"asset" jsonschema:"asset address, name or UUID"`
 		Confirm bool   `json:"confirm" jsonschema:"must be true; deletes the asset and its accounts"`
 	}
 	reg.Add(r, &mcp.Tool{
@@ -758,7 +758,8 @@ func RegisterAssetWriteTools(r *reg.Registry, c *repository.Client) {
 	type accountUpdateArgs struct {
 		Asset    string `json:"asset" jsonschema:"asset address, name or UUID"`
 		Account  string `json:"account" jsonschema:"account username on that asset"`
-		Password string `json:"password,omitempty" jsonschema:"new secret; write-only, never readable afterwards"`
+		Secret   string `json:"secret,omitempty" jsonschema:"new secret (password or private key); write-only, never readable afterwards. password is accepted as an alias."`
+		Password string `json:"password,omitempty" jsonschema:"alias of secret (kept for compatibility); pass either secret or password"`
 		Active   *bool  `json:"active,omitempty" jsonschema:"enable or disable this account. Disabling an account whose secret is wrong is usually the right fix: it stops the bastion testing a credential that cannot work and reporting the asset as broken."`
 		Confirm  bool   `json:"confirm" jsonschema:"must be true"`
 	}
@@ -779,15 +780,19 @@ func RegisterAssetWriteTools(r *reg.Registry, c *repository.Client) {
 		if err != nil {
 			return render.Failf("%v", err)
 		}
+		secret, err := resolveAlias("secret", args.Secret, "password", args.Password)
+		if err != nil {
+			return render.Failf("%v", err)
+		}
 		body := map[string]any{}
-		if args.Password != "" {
-			body["secret"] = args.Password
+		if secret != "" {
+			body["secret"] = secret
 		}
 		if args.Active != nil {
 			body["is_active"] = *args.Active
 		}
 		if len(body) == 0 {
-			return render.Failf("nothing to change: pass password or active")
+			return render.Failf("nothing to change: pass secret (or password) or active")
 		}
 		var out map[string]any
 		if err := c.Patch(ctx, jmsapi.ResAccounts, accID, body, &out); err != nil {
@@ -800,7 +805,7 @@ func RegisterAssetWriteTools(r *reg.Registry, c *repository.Client) {
 			SecretType: jms.Opt(jmsapi.Label(out, "secret_type")),
 			Asset:      jmsapi.FieldStr(jmsapi.Nested(out, "asset", "name")),
 		}
-		if args.Password != "" {
+		if secret != "" {
 			res.SecretWritten = jms.OptBool(true)
 			res.SecretReadable = jms.OptBool(false)
 		}

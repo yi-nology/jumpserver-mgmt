@@ -63,7 +63,8 @@ func RegisterAccountWriteTools(r *reg.Registry, c *repository.Client) {
 	type accountCreateArgs struct {
 		Asset      string `json:"asset" jsonschema:"asset address, name or UUID to attach the account to"`
 		Account    string `json:"account" jsonschema:"login name on that host, e.g. opsuser"`
-		Secret     string `json:"secret,omitempty" jsonschema:"the password for this account. Required for secret_type=password. Write-only: the bastion never returns it again."`
+		Secret     string `json:"secret,omitempty" jsonschema:"the password (or private key for secret_type=ssh_key) for this account. Required for secret_type=password. password is accepted as an alias when secret_type=password. Write-only: the bastion never returns it again."`
+		Password   string `json:"password,omitempty" jsonschema:"alias of secret when secret_type=password (matches jms_account_update); pass either secret or password"`
 		Name       string `json:"name,omitempty" jsonschema:"display name for the account record; defaults to the username"`
 		SecretType string `json:"secret_type,omitempty" jsonschema:"password (default) or ssh_key"`
 		Privileged bool   `json:"privileged,omitempty" jsonschema:"mark the account as privileged (sudo-capable)"`
@@ -96,7 +97,14 @@ func RegisterAccountWriteTools(r *reg.Registry, c *repository.Client) {
 		default:
 			return render.Failf("secret_type must be 'password' or 'ssh_key', got %q", secretType)
 		}
-		if secretType == "password" && strings.TrimSpace(args.Secret) == "" {
+		if args.Password != "" && secretType != "password" {
+			return render.Failf("password is only an alias for secret when secret_type=password; pass secret for secret_type=%s", secretType)
+		}
+		secret, err := resolveAlias("secret", args.Secret, "password", args.Password)
+		if err != nil {
+			return render.Failf("%v", err)
+		}
+		if secretType == "password" && strings.TrimSpace(secret) == "" {
 			return render.Failf("secret is required for secret_type=password: an account with no usable secret " +
 				"makes the asset show up as an authentication error on every connect")
 		}
@@ -126,7 +134,7 @@ func RegisterAccountWriteTools(r *reg.Registry, c *repository.Client) {
 		body := map[string]any{
 			"name":        name,
 			"username":    args.Account,
-			"secret":      args.Secret,
+			"secret":      secret,
 			"secret_type": map[string]any{"value": secretType},
 			"asset":       assetID,
 			"privileged":  args.Privileged,

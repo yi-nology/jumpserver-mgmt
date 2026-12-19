@@ -200,7 +200,11 @@
           },
           "secret": {
             "type": "string",
-            "description": "the password for this account. Required for secret_type=password. Write-only: the bastion never returns it again."
+            "description": "the password (or private key for secret_type=ssh_key) for this account. Required for secret_type=password. password is accepted as an alias when secret_type=password. Write-only: the bastion never returns it again."
+          },
+          "password": {
+            "type": "string",
+            "description": "alias of secret when secret_type=password (matches jms_account_update); pass either secret or password"
           },
           "name": {
             "type": "string",
@@ -267,9 +271,13 @@
             "type": "string",
             "description": "account username on that asset"
           },
+          "secret": {
+            "type": "string",
+            "description": "new secret (password or private key); write-only, never readable afterwards. password is accepted as an alias."
+          },
           "password": {
             "type": "string",
-            "description": "new secret; write-only, never readable afterwards"
+            "description": "alias of secret (kept for compatibility); pass either secret or password"
           },
           "active": {
             "type": [
@@ -371,7 +379,8 @@
         "type": "object",
         "properties": {
           "asset": {
-            "type": "string"
+            "type": "string",
+            "description": "asset address, name or UUID"
           },
           "confirm": {
             "type": "boolean",
@@ -424,14 +433,15 @@
       "ToolInput_jms_asset_get": {
         "type": "object",
         "properties": {
+          "asset": {
+            "type": "string",
+            "description": "asset address, name or UUID, e.g. 198.51.100.3 (same name as the other asset tools; ref is accepted as an alias)"
+          },
           "ref": {
             "type": "string",
-            "description": "asset address, name or UUID, e.g. 198.51.100.3"
+            "description": "alias of asset, kept for compatibility; pass either asset or ref"
           }
         },
-        "required": [
-          "ref"
-        ],
         "additionalProperties": false
       },
       "ToolInput_jms_asset_move": {
@@ -1282,9 +1292,13 @@
             "type": "string",
             "description": "filter by asset name or address"
           },
+          "session_id": {
+            "type": "string",
+            "description": "filter to one session id (same name as jms_session_replay / jms_session_transcript; session is accepted as an alias)"
+          },
           "session": {
             "type": "string",
-            "description": "filter to one session id"
+            "description": "alias of session_id, kept for compatibility; pass either session_id or session"
           },
           "limit": {
             "type": "integer",
@@ -16838,7 +16852,7 @@
     },
     "/api/v1/tools/jms_asset_get/invoke": {
       "post": {
-        "description": "[risk: read] Full detail for one asset: platform, protocols, accounts, connectivity, last login and verification time. This is the bastion's raw record for that machine — use jms_asset_audit instead when you want the verdict on what is broken with it.",
+        "description": "[risk: read] Full detail for one asset: platform, protocols, accounts, connectivity, last login and verification time. This is the bastion's raw record for that machine — use jms_asset_audit instead when you want the verdict on what is broken with it. Takes asset (ref is a legacy alias).",
         "operationId": "invoke_jms_asset_get",
         "requestBody": {
           "content": {
@@ -17782,7 +17796,7 @@
     },
     "/api/v1/tools/jms_command_audit/invoke": {
       "post": {
-        "description": "[risk: read] Search the command audit log with the recorded OUTPUT included, and filter by session. Fragments are merged so a long command appears whole. Use it when you need what a command RETURNED; jms_commands_search reads the whole log instead (so its filters never truncate it) but gives you the command without its output.",
+        "description": "[risk: read] Search the command audit log with the recorded OUTPUT included, and filter by session. Fragments are merged so a long command appears whole. Use it when you need what a command RETURNED; jms_commands_search reads the whole log instead (so its filters never truncate it) but gives you the command without its output. Takes session_id (session is a legacy alias).",
         "operationId": "invoke_jms_command_audit",
         "requestBody": {
           "content": {

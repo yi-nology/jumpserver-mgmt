@@ -56,7 +56,13 @@ chmod +x jumpserver-mgmt-linux-amd64
       }
     }
   }
+}
 ```
+
+**MCP 服务命名约定**：管理面用 `jumpserver`（工具前缀 `jms_`），执行面用 `jms-exec`
+（工具前缀 `jmsx_`，见 `jumpserver-exec`）；一台机器接多套堡垒机时加站点后缀
+（如 `jms-exec-1060`）。注意这与二进制名（`jumpserver-mgmt` / `jumpserver-exec`）不同。
+建议给每条配置写一句 `description`：MiniMax 等客户端会把它展示给 agent 做选路。
 
 ⚠️ `JUMPSERVER_URL` 填部署的根地址，**不要带 `/api/v1`**（客户端自己拼），也不带结尾斜杠。
 ⚠️ 别把 token 写进命令行参数 —— 进程参数同机可见。走环境变量或 `~/.config/jumpserver-mgmt/` 下的

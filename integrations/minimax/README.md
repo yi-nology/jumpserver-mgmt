@@ -22,6 +22,11 @@ cp -R integrations/dist/minimax/skills/jms-onboarding ~/.minimax/skills/
 
 三个技能分别是入口手册、权限核查与资产上线。
 
+⚠️ `~/.minimax/skills/` 是全局共享目录；只想给某个 agent 装时改放
+`~/.minimax/agents/<agent>/skills/`。**两处不要各留一份不同版本**——同名技能会随
+加载顺序漂移，升级时两处一起换（或只保留一处）。另外 `mcp.json` 里的
+`description` 也是 agent 选服务时读到的说明，改工具能力后记得同步。
+
 ## 传输
 
 面板以 stdio 为主。远程 HTTP 形态见 [`../common/http.json`](../common/http.json)；

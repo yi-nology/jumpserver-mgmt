@@ -69,7 +69,7 @@ metadata:
 ├── 接线与规模（多少资产/怎么分布/几台连不上）→ jms_status
 ├── 有哪些资产                    → jms_assets_list（按平台/连通性/关键字筛）
 ├── 这台机器上有哪些账号           → jms_accounts_list {"asset":"192.0.2.71"}
-├── 这台机器的完整记录            → jms_asset_get {"ref":"192.0.2.71"}（平台/协议/账号/连通性/标签/树位置）
+├── 这台机器的完整记录            → jms_asset_get {"asset":"192.0.2.71"}（平台/协议/账号/连通性/标签/树位置；旧名 ref 仍兼容）
 ├── 有哪些人                      → jms_users_list
 ├── 有哪些授权                    → jms_permissions_list
 ├── 谁在线 / 有哪些会话            → jms_sessions_live / jms_sessions_list
@@ -169,7 +169,7 @@ jumpserver-exec --doctor      # 执行面：接线 + 真实 koko 登录验证
 1. **一切写操作都要 `confirm=true`。** 不可逆的（删资产、删授权、改密码）在
    description 里写明了后果，不要为了少一轮交互就绕过。
 2. **改源码 ≠ 生效。** 完整链路：
-   `./script/build-mcp.sh` → `./script/publish-mcp.py` → `mcp update` → **重启会话**。
+   `./script/build.sh` → `python3 script/publish-mcp.py` → `mcp update` → **重启会话**（在对应服务仓根目录跑）。
 3. **命令以资产账号身份执行，不提权。** 要 root 自己写 `sudo -n`。
 4. **不要原地覆盖二进制。** 沙箱按路径执行策略，覆盖已存在路径的二进制会被 SIGKILL
    （exit 137、无 stderr）。`publish-mcp.py` 已经进新的时间戳目录，别自己写 `cp`。
@@ -207,9 +207,9 @@ jumpserver-exec --doctor      # 执行面：接线 + 真实 koko 登录验证
 ## 6. 改了 MCP 之后怎么验证
 
 ```bash
-cd /path/to/jumpserver-mgmt
-./script/build-mcp.sh      # 编译 + 单测 + 启动自检（测试失败会打印日志）
-./script/publish-mcp.py    # 挑最新可用构建，打印 mcp update 命令
+cd /path/to/jumpserver-mgmt   # 改执行面则 cd /path/to/jumpserver-exec
+./script/build.sh               # 编译 + 单测
+python3 script/publish-mcp.py   # 发布到新的时间戳运行时目录，打印 mcp update 命令
 # 按输出 mcp update，然后重启会话
 ```
 

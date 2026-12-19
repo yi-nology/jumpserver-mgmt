@@ -250,19 +250,27 @@ func RegisterStatusTools(r *reg.Registry, c *repository.Client) {
 	})
 
 	type assetGetArgs struct {
-		Ref string `json:"ref" jsonschema:"asset address, name or UUID, e.g. 198.51.100.3"`
+		Asset string `json:"asset,omitempty" jsonschema:"asset address, name or UUID, e.g. 198.51.100.3 (same name as the other asset tools; ref is accepted as an alias)"`
+		Ref   string `json:"ref,omitempty" jsonschema:"alias of asset, kept for compatibility; pass either asset or ref"`
 	}
 	reg.Add(r, &mcp.Tool{
 		Name:         "jms_asset_get",
-		Description:  "Full detail for one asset: platform, protocols, accounts, connectivity, last login and verification time. This is the bastion's raw record for that machine — use jms_asset_audit instead when you want the verdict on what is broken with it.",
+		Description:  "Full detail for one asset: platform, protocols, accounts, connectivity, last login and verification time. This is the bastion's raw record for that machine — use jms_asset_audit instead when you want the verdict on what is broken with it. Takes asset (ref is a legacy alias).",
 		OutputSchema: render.Schema[jmsms.AssetDetail](),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, args assetGetArgs) (*mcp.CallToolResult, any, error) {
-		_, meta, err := c.ResolveAssets(ctx, []string{args.Ref})
+		ref, err := resolveAlias("asset", args.Asset, "ref", args.Ref)
+		if err != nil {
+			return render.Failf("%v", err)
+		}
+		if strings.TrimSpace(ref) == "" {
+			return render.Failf("asset is required (asset address, name or UUID)")
+		}
+		_, meta, err := c.ResolveAssets(ctx, []string{ref})
 		if err != nil {
 			return render.Err(err)
 		}
 		if len(meta) == 0 {
-			return render.Err(fmt.Errorf("asset not found: %s", args.Ref))
+			return render.Err(fmt.Errorf("asset not found: %s", ref))
 		}
 		id := meta[0]["id"].(string)
 		var detail map[string]any

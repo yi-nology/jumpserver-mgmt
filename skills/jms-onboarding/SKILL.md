@@ -39,7 +39,7 @@ jms_assets_list {"search":"192.0.2.71"}
 jms_asset_create {"name":"node-071","address":"192.0.2.71","platform":"Linux",
                   "protocols":["ssh","sftp"],"confirm":true}
 
-# ② 加账号 —— 机器上的登录凭据
+# ② 加账号 —— 机器上的登录凭据（资产账号的凭据统一叫 secret；password 是兼容别名）
 jms_account_create {"asset":"192.0.2.71","account":"opsuser",
                     "secret":"<密码>","confirm":true}
 
@@ -113,8 +113,8 @@ jms_asset_audit {"asset":"192.0.2.71"}
 ```bash
 # 补协议（资产建的时候漏了）
 jms_asset_update {"asset":"192.0.2.71","protocols":["ssh:2222","sftp:2222"],"confirm":true}
-# 改密码 / 停用账号
-jms_account_update {"asset":"192.0.2.71","account":"opsuser","password":"<新密码>","confirm":true}
+# 改密码 / 停用账号（推荐 secret，与创建一致；password 仍兼容）
+jms_account_update {"asset":"192.0.2.71","account":"opsuser","secret":"<新密码>","confirm":true}
 jms_account_update {"asset":"192.0.2.71","account":"opsuser","active":false,"confirm":true}
 
 # 停用账号的干净修法

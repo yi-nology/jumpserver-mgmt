@@ -144,17 +144,22 @@ func RegisterTranscriptTools(r *reg.Registry, c *repository.Client) {
 	})
 
 	type cmdSearchArgs struct {
-		Search   string `json:"search,omitempty" jsonschema:"substring match on the typed command or its output"`
-		UserName string `json:"user,omitempty" jsonschema:"filter by JumpServer username"`
-		AssetRef string `json:"asset,omitempty" jsonschema:"filter by asset name or address"`
-		Session  string `json:"session,omitempty" jsonschema:"filter to one session id"`
-		Limit    int    `json:"limit,omitempty" jsonschema:"max rows (default 50)"`
+		Search    string `json:"search,omitempty" jsonschema:"substring match on the typed command or its output"`
+		UserName  string `json:"user,omitempty" jsonschema:"filter by JumpServer username"`
+		AssetRef  string `json:"asset,omitempty" jsonschema:"filter by asset name or address"`
+		SessionID string `json:"session_id,omitempty" jsonschema:"filter to one session id (same name as jms_session_replay / jms_session_transcript; session is accepted as an alias)"`
+		Session   string `json:"session,omitempty" jsonschema:"alias of session_id, kept for compatibility; pass either session_id or session"`
+		Limit     int    `json:"limit,omitempty" jsonschema:"max rows (default 50)"`
 	}
 	reg.Add(r, &mcp.Tool{
 		Name:         "jms_command_audit",
-		Description:  "Search the command audit log with the recorded OUTPUT included, and filter by session. Fragments are merged so a long command appears whole. Use it when you need what a command RETURNED; jms_commands_search reads the whole log instead (so its filters never truncate it) but gives you the command without its output.",
+		Description:  "Search the command audit log with the recorded OUTPUT included, and filter by session. Fragments are merged so a long command appears whole. Use it when you need what a command RETURNED; jms_commands_search reads the whole log instead (so its filters never truncate it) but gives you the command without its output. Takes session_id (session is a legacy alias).",
 		OutputSchema: render.Schema[render.ListOf[jmsms.CommandAuditSummary]](),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, args cmdSearchArgs) (*mcp.CallToolResult, any, error) {
+		sessionID, err := resolveAlias("session_id", args.SessionID, "session", args.Session)
+		if err != nil {
+			return render.Failf("%v", err)
+		}
 		q := url.Values{}
 		if args.Search != "" {
 			q.Set("search", args.Search)
@@ -162,8 +167,8 @@ func RegisterTranscriptTools(r *reg.Registry, c *repository.Client) {
 		if args.UserName != "" {
 			q.Set("user", args.UserName)
 		}
-		if args.Session != "" {
-			q.Set("session", args.Session)
+		if sessionID != "" {
+			q.Set("session", sessionID)
 		}
 		recs, err := c.FetchCommands(ctx, q)
 		if err != nil {
