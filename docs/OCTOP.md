@@ -114,7 +114,7 @@ Octop 给工具名加前缀：`{连接器名}_{工具名}`。本仓 server 名�
 
 ```bash
 # 执行面 skill 默认从同级的 ../jumpserver-exec/skills 取；也可以用参数指定
-python3 integrations/octop/build.py --exec-skills /path/to/jumpserver-exec/skills
+./bin/jumpserver-mgmt integrations octop --exec-skills /path/to/jumpserver-exec/skills
 ```
 
 产物在 `./bin/octop-market/`：
@@ -134,7 +134,7 @@ export OCTOP_PORTAL_ORIGIN=http://market.internal:9000
 export OCTOP_MARKET_REMOTE_ORIGIN=http://market.internal:9000
 
 # 执行面 skill 默认从同级的 ../jumpserver-exec/skills 取；也可以用参数指定
-python3 integrations/octop/build.py \
+./bin/jumpserver-mgmt integrations octop \
   --download-origin "$OCTOP_MARKET_REMOTE_ORIGIN" \
   --exec-skills /path/to/jumpserver-exec/skills
 ```
@@ -152,7 +152,7 @@ python3 integrations/octop/build.py \
 三个技能同步进 agent 工作区。
 
 ```bash
-python3 integrations/octop/build.py
+./bin/jumpserver-mgmt integrations octop
 # CLI 收「目录」，不收本地 zip 路径：
 octop plugin install ./bin/octop-market/stage/plugin-jumpserver-ops
 octop plugin reload

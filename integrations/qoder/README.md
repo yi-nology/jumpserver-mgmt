@@ -3,13 +3,13 @@
 ## 配置
 
 ```bash
-python3 integrations/install.py --client qoder --url https://jumpserver.example.com --write
+./bin/jumpserver-mgmt integrations install --client qoder --url https://jumpserver.example.com --write
 ```
 
 落点：`~/.qoder/settings.json` 的 `mcpServers.jumpserver`。国内版：
 
 ```bash
-python3 integrations/install.py --client qoder --config ~/.qoder-cn/settings.json \
+./bin/jumpserver-mgmt integrations install --client qoder --config ~/.qoder-cn/settings.json \
   --url https://jumpserver.example.com --write
 ```
 

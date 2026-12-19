@@ -5,7 +5,7 @@
 ## A. 直接写 config.json
 
 ```bash
-python3 integrations/install.py --client zcode --url https://jumpserver.example.com --write
+./bin/jumpserver-mgmt integrations install --client zcode --url https://jumpserver.example.com --write
 ```
 
 落点：`~/.zcode/cli/config.json` 的 `mcp.servers.jumpserver`。也可手动把
@@ -14,7 +14,7 @@ python3 integrations/install.py --client zcode --url https://jumpserver.example.
 ## B. 插件（带三个技能 + MCP 注册）
 
 ```bash
-python3 integrations/build.py --binary ./bin/jumpserver-mgmt
+./bin/jumpserver-mgmt integrations build --binary ./bin/jumpserver-mgmt
 zcode plugins validate integrations/dist/zcode/marketplace
 zcode plugins marketplace add integrations/dist/zcode/marketplace
 zcode plugins install jumpserver-ops@jumpserver-local
@@ -28,7 +28,7 @@ zcode plugins list          # 确认名字后 enable
 
 ```bash
 JMS_HTTP_ADDR=127.0.0.1:8732 JMS_HTTP_TOKEN=... jumpserver-mgmt serve http
-python3 integrations/install.py --client zcode --transport http \
+./bin/jumpserver-mgmt integrations install --client zcode --transport http \
   --http-url http://127.0.0.1:8732/mcp --write
 ```
 
@@ -52,4 +52,4 @@ python3 integrations/verify.py --zcode-plugin integrations/dist/zcode/marketplac
 - 插件：`zcode plugins uninstall jumpserver-ops`
 
 ⚠️ 管理面工具会改堡垒机自身配置（资产/权限/用户）。只读诉求用 `JMS_READ_ONLY=1`
-（install.py 可用 `--env JMS_READ_ONLY=1` 写进条目）。
+（integrations install 可用 `--env JMS_READ_ONLY=1` 写进条目）。

@@ -24,7 +24,7 @@ WorkBuddy → 连接器 → 自定义连接器：
 ## 3. 技能
 
 ```bash
-python3 integrations/build.py --binary ./bin/jumpserver-mgmt
+./bin/jumpserver-mgmt integrations build --binary ./bin/jumpserver-mgmt
 ```
 
 上传 `integrations/dist/workbuddy/` 下的三个 zip（入口手册 / 权限核查 / 资产上线）。

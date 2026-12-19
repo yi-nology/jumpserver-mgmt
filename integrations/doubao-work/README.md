@@ -24,7 +24,7 @@ JMS_HTTP_ADDR=127.0.0.1:8732 JMS_HTTP_TOKEN=$JMS_HTTP_TOKEN jumpserver-mgmt serv
 ## 3. 技能
 
 ```bash
-python3 integrations/build.py --binary ./bin/jumpserver-mgmt
+./bin/jumpserver-mgmt integrations build --binary ./bin/jumpserver-mgmt
 ```
 
 上传 `integrations/dist/doubao-work/` 下的三个 zip。

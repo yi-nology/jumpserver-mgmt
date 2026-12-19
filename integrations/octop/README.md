@@ -9,5 +9,5 @@
 | `connectors.http.json` | 多用户/远程：连 `serve http` 的 `/mcp`（Bearer） |
 | `plugin/` | `kind: skill` 插件源码（管理面三个技能，不注册工具） |
 | `expert/` | 「堡垒机运维专家」人格包源码（manifest + SOUL/IDENTITY/USER） |
-| `build.py` | 组装插件 zip、专家 zip、私有市场目录 JSON |
+| `integrations build` | 组装插件 zip、专家 zip、私有市场目录 JSON |
 | `verify.py` | 用 Octop 同款 Python MCP SDK 验 stdio 与 HTTP 互操作 |

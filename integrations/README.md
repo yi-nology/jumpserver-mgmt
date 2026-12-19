@@ -1,5 +1,10 @@
 # 接入其它 AI 客户端（管理面）
 
+> **实现形态（2026-12-20 起）**：安装（`integrations install`）、插件/技能打包（`integrations build`）
+> 与 Octop 打包（`integrations octop`）已内置为二进制的 Go 子命令（共用底座 `pkg/integrations`，纯标准库，**无需 Python**），
+> 单元测试随 `go test ./...` 运行。仅 `verify.py` 与 `octop/verify.py` 保留 Python——它们专门用官方
+> Python `mcp` SDK 做跨语言互操作验证（Octop 等 Python 客户端的真实链路）。
+
 把 `jumpserver-mgmt` 接到 ZCode / MiniMax / CodeBuddy / Qoder / WorkBuddy / 豆包工作，
 以及任何认 `mcpServers` 的客户端。
 
@@ -20,11 +25,11 @@
 
 ```bash
 ./script/build.sh
-python3 integrations/install.py --client zcode --url https://jumpserver.example.com --write
+./bin/jumpserver-mgmt integrations install --client zcode --url https://jumpserver.example.com --write
 python3 integrations/verify.py
 ```
 
-- `install.py` 默认 **dry-run**；`--write` 才落盘，先备份 `<file>.bak-<UTC>`。同名条目内保留额外键、逐项合并 env/headers（换传输类型才整体替换）。
+- `integrations install` 默认 **dry-run**；`--write` 才落盘，先备份 `<file>.bak-<UTC>`。同名条目内保留额外键、逐项合并 env/headers（换传输类型才整体替换）。
 - 凭据从环境变量读（默认 `JUMPSERVER_TOKEN`，也可 `--env KEY=VALUE` 给 stdio），写进客户端配置（0600）。
   ⚠️ 配置里因此有明文 token：不要提交、不要贴进 issue。
 - 管理面凭据是管理员权限面：能用它改堡垒机自身配置。别把执行面的窄权限账户与它混用。
@@ -34,7 +39,7 @@ python3 integrations/verify.py
 ## 插件 / 技能包
 
 ```bash
-python3 integrations/build.py --binary ./bin/jumpserver-mgmt
+./bin/jumpserver-mgmt integrations build --binary ./bin/jumpserver-mgmt
 ```
 
 产物在 `integrations/dist/`（**不入库**，带 `manifest.json` 与 sha256）：
