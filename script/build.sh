@@ -51,6 +51,7 @@ echo "    产物：$BIN_DIR/$BIN_NAME"
 if [ "$RUN_TESTS" -eq 1 ]; then
   echo "==> 跑测试"
   go test ./...
+  python3 integrations/test_integrations.py
   echo "    全部通过"
 fi
 

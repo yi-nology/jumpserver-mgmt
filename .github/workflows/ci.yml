@@ -121,6 +121,9 @@ jobs:
         #    圈出标记块（块内必须提全注册表的每个工具名，否则守卫会判红）。
         run: python3 kit/script/check_tool_docs.py --policy internal/service/policy/policy.go --count 97 AGENTS.md README.md skills/ docs/CONFIGURATION.md docs/JUMPSERVER-API-NOTES.md
 
+      - name: Integration templates and installers
+        run: python3 integrations/test_integrations.py
+
   lint:
     name: Lint
     runs-on: ubuntu-latest

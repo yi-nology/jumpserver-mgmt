@@ -24,7 +24,7 @@
     ],
     "mcp": [
       {
-        "id": "mgmt",
+        "id": "mcp",
         "type": "local",
         "command": [
           "__BINARY__"
