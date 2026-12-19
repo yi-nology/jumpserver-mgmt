@@ -181,7 +181,7 @@ octop plugin reload
 
 ```bash
 python3 -m venv /tmp/octop-venv
-/tmp/octop-venv/bin/pip install 'mcp>=1.9,<2'
+/tmp/octop-venv/bin/pip install 'mcp>=2.0,<3'
 /tmp/octop-venv/bin/python integrations/octop/verify.py
 ```
 
