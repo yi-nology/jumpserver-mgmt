@@ -13,18 +13,6 @@ import (
 	"github.com/yi-nology/jumpserver-mgmt/internal/repository/livetest"
 )
 
-// diagCheck is the shape the diagnostic contract puts on the wire.
-//
-// The tests read the JSON, not the Go type, on purpose: the contract is what
-// the caller sees, and a test that used the same struct as the producer
-// would not notice a change in the wire format.
-type diagCheck struct {
-	Name   string `json:"name"`
-	Status string `json:"status"`
-	Detail string `json:"detail"`
-	Fix    string `json:"fix"`
-}
-
 // These tests exercise the write path against the live bastion, because the
 // v5 API's field shapes are the whole difficulty here: the OpenAPI schema
 // lists every read-only field as "required", a bare "password" instead of
@@ -279,7 +267,8 @@ func TestGeneratePasswordShape(t *testing.T) {
 	if !hasLower || !hasUpper || !hasDigit || !hasSymbol {
 		t.Errorf("generated password %q lacks a required character class", p)
 	}
-	if generatePassword(4) == generatePassword(4) {
+	first, second := generatePassword(4), generatePassword(4)
+	if first == second {
 		t.Error("two generated passwords are identical")
 	}
 }

@@ -870,7 +870,6 @@ func DoctorWithTrail(ctx context.Context, c *repository.Client, verbose bool, tr
 		add("permissions", service.Warn, err.Error(),
 			"check the token's permission on /perms/asset-permissions/")
 	} else {
-		noAccount, noUser, dangling := []string{}, []string{}, []string{}
 		// The account names each asset really has, so a permission that names
 		// an account nobody has can be spotted. The account list is fetched
 		// once and grouped, not once per asset.
@@ -913,7 +912,7 @@ func DoctorWithTrail(ctx context.Context, c *repository.Client, verbose bool, tr
 			grantedAssets[name] = ids
 		}
 		pj := judgePermissions(perms, assetAccounts, grantedAssets)
-		noAccount, noUser, dangling = pj.NoAccount, pj.NoUser, pj.Dangling
+		noAccount, noUser, dangling := pj.NoAccount, pj.NoUser, pj.Dangling
 		res.PermissionTotal = int32(pj.Total)
 		if len(noAccount) == 0 {
 			add("permissions_without_accounts", service.OK, "every permission grants at least one account", "")

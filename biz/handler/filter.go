@@ -296,9 +296,6 @@ func RegisterFilterTools(r *reg.Registry, c *repository.Client) {
 		})
 	})
 
-	type filterDeleteArgs struct {
-		Confirm bool `json:"confirm" jsonschema:"must be true; removing a filter reopens blocked commands"`
-	}
 	reg.Add(r, &mcp.Tool{
 		Name:         "jms_cmdfilter_delete",
 		Description:  "Delete a command filter ACL by name or UUID. Removing a filter means the commands it blocked become runnable again. Use it when a filter blocks what it should not, and know that it reopens those commands for everyone in scope.",

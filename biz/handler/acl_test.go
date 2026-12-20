@@ -39,10 +39,9 @@ type aclReq struct {
 // point of checking before the request goes out is that it does not go
 // out.
 type fakeBastionWithACL struct {
-	mu       sync.Mutex
-	reqs     []aclReq
-	rows     map[string][]string // family path -> JSON rows
-	capacity map[string]int      // family path -> rows for create to echo
+	mu   sync.Mutex
+	reqs []aclReq
+	rows map[string][]string // family path -> JSON rows
 }
 
 func (f *fakeBastionWithACL) log(r *http.Request, body map[string]any) {

@@ -657,15 +657,6 @@ func isFactLiteral(v string) bool {
 		strings.EqualFold(v, "null")
 }
 
-// redactAll applies redactSecrets to a list of strings.
-func redactAll(list []string) []string {
-	out := make([]string, len(list))
-	for i, v := range list {
-		out[i] = redactSecrets(v)
-	}
-	return out
-}
-
 // looksSecretive reports whether a string contains anything worth masking, so
 // a caller can note it rather than silently altering the audit.
 func looksSecretive(s string) bool {
