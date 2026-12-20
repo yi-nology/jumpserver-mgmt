@@ -76,7 +76,7 @@ MODULES=(
   "github.com/oekit/core@v0.23.1"
   "github.com/oekit/kitex@v0.12.1"
   "github.com/oekit/logx@v0.16.0"
-  "github.com/oekit/network@v0.16.0"
+  "github.com/oekit/network@v0.17.0"
   "github.com/oekit/pkg@v0.85.0"
   "github.com/petermattis/goid@v0.0.0-20261217195242-a75ce129392c"
   "github.com/pquerna/otp@v1.5.0"
