@@ -614,13 +614,22 @@ func registerUserCredentials(r *reg.Registry, c *repository.Client) {
 		res := render.ListSpec[map[string]any, jmsms.UserCredentialOverview]{
 			Rows: rows,
 			Keep: func(s map[string]any) bool {
-				if args.IsActive != nil && jmsapi.FieldBool(s["is_active"]) != nil {
-					if *jmsapi.FieldBool(s["is_active"]) != *args.IsActive {
+				// A filter asks a question about the row; a missing field
+				// cannot answer it, so the row is excluded rather than kept
+				// by accident (an unknown active state should not pass
+				// is_active=true, and a missing private_token field must not
+				// pass tokenless_only).
+				if args.IsActive != nil {
+					v := jmsapi.FieldBool(s["is_active"])
+					if v == nil || *v != *args.IsActive {
 						return false
 					}
 				}
-				if args.TokenlessOnly && jmsapi.FieldBool(s["private_token"]) != nil && *jmsapi.FieldBool(s["private_token"]) {
-					return false
+				if args.TokenlessOnly {
+					v := jmsapi.FieldBool(s["private_token"])
+					if v == nil || *v {
+						return false
+					}
 				}
 				if q != "" {
 					blob := strings.ToLower(jmsapi.Str(s["id"]) + " " + jmsapi.Str(s["name"]) + " " + jmsapi.Str(s["username"]))

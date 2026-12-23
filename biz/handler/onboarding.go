@@ -763,6 +763,31 @@ func DoctorWithTrail(ctx context.Context, c *repository.Client, verbose bool, tr
 	row := jmsapi.VersionRowFor(rep, state, jmsapi.UnknownRefused)
 	add("version", row.Status, row.Message, row.Advice)
 
+	// Every release-gated capability with its three-valued state. The
+	// version row above answers "what release"; this row answers "what can
+	// this deployment do" (a 5.2.1 has delegation but not the 5.3 Agent/MCP
+	// audit; an unknown probe leaves the 5.3 ones unknown). It is a summary,
+	// not a failure: an absent capability on an older deployment is normal,
+	// while an unknown one gets a hint to pin JUMPSERVER_VERSION.
+	{
+		profile := c.Profile(ctx)
+		parts := make([]string, 0, 6)
+		unknown := false
+		for _, cs := range profile.Capabilities() {
+			parts = append(parts, string(cs.Capability)+"="+cs.State.String())
+			if cs.State == jmsapi.CapabilityUnknown {
+				unknown = true
+			}
+		}
+		status := service.OK
+		advice := ""
+		if unknown {
+			status = service.Warn
+			advice = "set JUMPSERVER_VERSION to the deployment's exact release (e.g. v5.3.0) to answer the unknown capabilities without a probe"
+		}
+		add("capabilities", status, strings.Join(parts, " "), advice)
+	}
+
 	// ⚠️ The identity is the CALLER (/users/profile/), not the first row of
 	// the users list — the list's first row is a list fact; a non-admin
 	// caller would be named as admin. See identityOf.

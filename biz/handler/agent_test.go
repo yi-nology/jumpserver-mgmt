@@ -32,6 +32,7 @@ type agentFakeState struct {
 	forbidActions  bool
 	forbidOverview bool
 	emptyAssets    bool
+	missingCredRow bool
 	auditHits      int
 	clientHits     int
 	overviewHits   int
@@ -158,7 +159,7 @@ func agentFakeBastion(t *testing.T, state *agentFakeState) http.Handler {
 			state.mu.Lock()
 			state.credHits++
 			state.mu.Unlock()
-			jsonOK(w, map[string]any{"count": 3, "results": []map[string]any{
+			rows := []map[string]any{
 				{"id": "u1", "name": "Alice", "username": "alice", "is_active": true,
 					"ssh_keys":    map[string]any{"enabled": 2, "total": 3},
 					"access_keys": map[string]any{"enabled": 1, "total": 1},
@@ -171,7 +172,13 @@ func agentFakeBastion(t *testing.T, state *agentFakeState) http.Handler {
 					"ssh_keys":    map[string]any{"enabled": 1, "total": 1},
 					"access_keys": map[string]any{"enabled": 0, "total": 0},
 					"passkeys":    map[string]any{"enabled": 0, "total": 0}, "private_token": false},
-			}})
+			}
+			if state.missingCredRow {
+				// A row without is_active / private_token: neither filter can
+				// be answered from it, so both must exclude it.
+				rows = append(rows, map[string]any{"id": "u4", "name": "Dave", "username": "dave"})
+			}
+			jsonOK(w, map[string]any{"count": len(rows), "results": rows})
 		case "/api/v1/terminal/sessions/":
 			state.recordCat(&state.sessionCats, r.URL.Query().Get("category"))
 			jsonOK(w, []map[string]any{
@@ -528,5 +535,22 @@ func TestAgentAuditFiltersOrgSinceAndDeletedAsset(t *testing.T) {
 	acts := testsupport.CallToolJSON(t, cs2, "jms_agent_actions", map[string]any{"asset": "db-01"})
 	if acts["count"].(float64) != 1 || acts["items"].([]any)[0].(map[string]any)["id"] != "a2" {
 		t.Errorf("deleted-asset action fallback = %v, want a2 only", acts)
+	}
+}
+
+func TestUserCredentialsMissingFieldsAreExcludedByFilters(t *testing.T) {
+	state := &agentFakeState{version: "v5.3.0-ce", missingCredRow: true}
+	cs := agentSession(t, state)
+	all := testsupport.CallToolJSON(t, cs, "jms_user_credentials", map[string]any{})
+	if all["count"].(float64) != 4 {
+		t.Fatalf("unfiltered count = %v, want 4 rows (including the sparse row)", all["count"])
+	}
+	active := testsupport.CallToolJSON(t, cs, "jms_user_credentials", map[string]any{"is_active": true})
+	if active["count"].(float64) != 2 {
+		t.Errorf("is_active=true count = %v, want 2 (the sparse row must not pass)", active["count"])
+	}
+	tokenless := testsupport.CallToolJSON(t, cs, "jms_user_credentials", map[string]any{"tokenless_only": true})
+	if tokenless["count"].(float64) != 2 {
+		t.Errorf("tokenless_only count = %v, want 2 (the sparse row must not pass)", tokenless["count"])
 	}
 }

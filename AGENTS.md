@@ -456,7 +456,7 @@ AGENTS.md §4.1（协议层）。**管理面的实例**：`jms_file_transfers` �
    - `jumpserver-mgmt --doctor` 与 `jumpserver-mgmt doctor` 等价；
      退出码沿用 OEKIT `pkg/cli` 的约定：`0` = 正常、`1` = 有问题（看 `FAIL` 行）、
      `2` = 用法错误。⚠️ **`--help` 的退出码是 0**，不是 2 —— 问帮助不是错误路径。
-   - 检查项：`api_token` / `api_reachable` / `identity` / `version` /
+   - 检查项：`api_token` / `api_reachable` / `identity` / `version` / `capabilities` /
      `delegation` / `delegation_identity` / `assets_without_protocols` /
      `assets_without_accounts` / `permissions_without_accounts` /
      `permissions_without_members` / `permissions_with_unknown_accounts`。
