@@ -203,7 +203,8 @@ jumpserver-exec --doctor      # 执行面：接线 + 真实 koko 登录验证
 | 文档 | 内容 |
 |---|---|
 | [`references/v5-api-traps.md`](references/v5-api-traps.md) | **v5 的 API 坑表**（20 条，全部实测）。写操作前先看 |
-| [`references/version-compat.md`](references/version-compat.md) | **v4 与 v5 的差异**（⚠️ 源码级核对，**未实测**）。面对 v4 堡垒机、或不确定某个行为是不是版本差异时看 |
+| [`references/version-compat.md`](references/version-compat.md) | **v4 / v5 / 5.3 的差异**（源码级核对 + 2026-12-23 真机实测）。面对 v4 堡垒机、或不确定某个行为是不是版本差异时看 |
+| [`docs/USAGE.md`](https://github.com/yi-nology/jumpserver-mgmt/blob/main/docs/USAGE.md) | **按 JumpServer 版本的使用指南**：各版本能力矩阵、PrivateToken 能不能拿（两版都没有签发 API）与登录凭据、自检排障 |
 | [koko TUI 协议](https://github.com/yi-nology/jumpserver-exec/blob/main/skills/jms-exec-ops/references/koko-tui.md) | koko TUI 协议。改握手前先看（**在执行面仓里**） |
 | `docs/CONFIGURATION.md` | 环境变量、接线、资产上线流程、故障对照表（仓库内） |
 

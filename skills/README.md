@@ -10,7 +10,7 @@ skills/
 │   ├── SKILL.md
 │   └── references/
 │       ├── v5-api-traps.md    ← v5 的 API 坑表（20 条，全部实测）
-│       └── version-compat.md  ← v4 与 v5 的差异（源码级核对，未实测）
+│       └── version-compat.md  ← v4 / v5 / 5.3 的差异（源码级核对 + 真机实测）
 ├── jms-onboarding/SKILL.md    ← 资产上线（写操作）
 └── jms-access-review/SKILL.md ← 权限审计（只读）
 ```

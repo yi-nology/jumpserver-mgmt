@@ -20,9 +20,9 @@
        └──────────────────┘         └────────┬─────────┘
                                              │ koko :2222
        ┌──────────────────┐         ┌────────┴─────────┐
-       │ jumpserver-mgmt-  │  SSH    │  受管机器          │
-       │ exec (执行面,    ├────────►│  (录像可审计)      │
-       │ 15 工具)          │         │                   │
+       │ jumpserver-exec   │  SSH    │  受管机器          │
+       │ (执行面, 19 工具, ├────────►│  (录像可审计)      │
+       │ 无 REST 凭据 18)  │         │                   │
        └──────────────────┘         └───────────────────┘
 ```
 
@@ -52,7 +52,7 @@
 | 需要的东西 | 怎么拿 | 缺了会怎样 |
 |---|---|---|
 | JumpServer 部署地址 | 你自己的部署，例如 `https://jumpserver.example.com`（`JUMPSERVER_URL`，**无默认值**） | 管理面直接启动失败并报「JUMPSERVER_URL is required」 |
-| PrivateToken | 堡垒机 UI → 个人设置 → API 密钥 → 新建（v5 是「设置 → API 授权」） | 管理面全部 401 |
+| API 凭据（二选一） | **PrivateToken**：两版都认（`Authorization: Token`），但两版都**没有创建/读取它的 API** —— 在堡垒机主机走 Django shell `u.create_private_token()` / `u.private_token.key`；或**账号密码登录换 Bearer**（`JUMPSERVER_USERNAME`+`JUMPSERVER_PASSWORD`，两版都有，会过期自动续）。⚠️ v5 的「API Key / API 授权」是 AK/SK 签名，不是 PrivateToken。详见 [`USAGE.md`](USAGE.md) | 管理面全部 401 / 启动即拒 |
 | 一个 JumpServer 用户 | 建议单独建 `ai` 账号，别复用真人账号 | koko 登录失败 |
 | 该用户的 **RSA** SSH 公钥 | 见下方 2.2 | koko 拒绝登录（执行面受影响） |
 | 给 `ai` 的资产授权 | `accounts` 必须是 `@ALL` 或显式账号 | 登录报「没有可用的授权账号或终端协议」 |
@@ -137,7 +137,7 @@ jumpserver-mgmt --doctor    # 管理面接线 + 堡垒机配置体检
 | 变量 | 必填 | 默认 | 说明 |
 |---|---|---|---|
 | `JUMPSERVER_URL` | **是** | **无** | 堡垒机地址，不要带尾部斜杠（代码会 `TrimRight`），也不带 `/api/v1`。⚠️ **管理面必填**：缺了直接启动失败（报错文案带样例值） |
-| `JUMPSERVER_TOKEN` | **二选一** | 无 | JumpServer **PrivateToken**，呈现为 `Authorization: Token <key>`。⚠️ **不是 v5 专有**：v4 也注册了 `PrivateTokenAuthentication`（就是 DRF 的 `TokenAuthentication`），所以同一行头在两版上是同一个意思。缺失时服务直接启动失败 |
+| `JUMPSERVER_TOKEN` | **二选一** | 无 | JumpServer **PrivateToken**，呈现为 `Authorization: Token <key>`。⚠️ **不是 v5 专有**：v4 也注册了 `PrivateTokenAuthentication`（就是 DRF 的 `TokenAuthentication`），所以同一行头在两版上是同一个意思。怎么拿见 [`USAGE.md`](USAGE.md) §1.1；缺失时服务直接启动失败 |
 | `JUMPSERVER_USERNAME` | **二选一** | 无 | 另一种凭据：**用账号密码登录**，堡垒机换成 Bearer token（`POST /api/v1/authentication/auth/`）。给拿不到 PrivateToken 的部署用。v4/v5 都有这个端点 |
 | `JUMPSERVER_PASSWORD` | 跟 `JUMPSERVER_USERNAME` 配 | 无 | 上面那个登录的密码。⚠️ **优先读文件**（`~/.config/jumpserver-mgmt/password`，0600），环境变量是退路 —— 长跑进程的环境在 Linux 上是 `/proc` 里谁都能读的 |
 | `JUMPSERVER_OTP` | 否 | 无 | base32 的 TOTP 密钥。**只在堡垒机要求二次验证时用得上**：没有它，登录会明说「部署要二次因子、没配 TOTP」而不是给一个看不懂的错 |
@@ -191,6 +191,7 @@ body 里的 `user` 字段会被**静默忽略**。
 
 ### 3.2 另一种凭据：账号密码换 Bearer token
 
+拿不到 PrivateToken 时用这个形态（两版都支持，详见 [`USAGE.md`](USAGE.md) §1.1）。
 `JUMPSERVER_USERNAME` + `JUMPSERVER_PASSWORD`（v4/v5 都有这个端点）：
 
 ```
@@ -270,7 +271,8 @@ POST /api/v1/authentication/auth/  {"username": "...", "password": "..."}
 #### 能力模型（代码问能力，不问版本）
 
 `jumpserver-kit/pkg/jmsapi/capability.go` 是唯一的差异清单：`CapDelegation`（v5，≥5.0.0）、
-`CapAgentAudit` / `CapAgentClients` / `CapLogCategory`（v5，≥5.3.0），各带代价与修复建议。
+`CapAgentAudit` / `CapAgentClients` / `CapLogCategory` / `CapSecurityOverview` / `CapUserCredentials`
+（v5，≥5.3.0），各带代价与修复建议。
 能力是三态的（present / absent / unknown）：
 
 - 执行面委派凭据用 `MayPresent`（未知算有 —— 宁慢勿宽）；
@@ -293,7 +295,7 @@ present / absent / unknown，键如 `agent_mcp_audit`）；两个 `--doctor` 的
 #### v4 的坑（真机实测）
 
 - v4 的「没这条路由」处理器会 500 ⇒ 版本探测只比两条路径，不读单个状态码。
-- v4 没有 PrivateToken 的 API 出口 ⇒ 可用「账号密码换 Bearer」登录凭据（两版都有）。
+- v4（与 v5 一样）没有创建 / 读取 PrivateToken 的 API ⇒ 私有令牌要上堡垒机主机用 Django shell 签发；拿不到就用「账号密码换 Bearer」登录凭据（两版都有）。
 - `perm_account_invalid` 在 v4 上也表示「没人被授权用这个资产」，不一定是账号字段错。
 - v4 超管靠 `system_roles` 里的 SystemAdmin（只设 `role` 仍 403）；koko 公钥在用户
   `public_key`（v5 在独立 SSHKey 表）。

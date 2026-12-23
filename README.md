@@ -9,7 +9,8 @@
 > 📖 **同时支持 JumpServer v4 / v5（含 5.3.0）。** 协议层是同一套核心端点（认证头、连接令牌体、响应形状
 > 对着上游源码与真机核过）；差异按**精确 release + 能力清单**区分：v4 没有 Chat AI 委派
 > （`--doctor` / `jms_status` 会说明白），5.3.0 才有的 Agent / MCP 审计与日志分类工具在旧版
-> 上按能力拒绝（不静默 404）。详见 [`skills/jumpserver-ops/references/version-compat.md`](skills/jumpserver-ops/references/version-compat.md)。
+> 上按能力拒绝（不静默 404）。按版本的使用指南（含凭据怎么拿）见 [`docs/USAGE.md`](docs/USAGE.md)；
+> 源码级差异见 [`skills/jumpserver-ops/references/version-compat.md`](skills/jumpserver-ops/references/version-compat.md)。
 
 | 仓库 | 是什么 | 工具数 |
 |---|---|---|
@@ -25,9 +26,14 @@
 
 | | 需要什么 |
 |---|---|
-| 管理面 | 一个 JumpServer 部署（v4 或 v5）+ 一个 **PrivateToken** |
+| 管理面 | 一个 JumpServer 部署（v4 或 v5）+ 一份 API 凭据（`JUMPSERVER_TOKEN` 或 `JUMPSERVER_USERNAME`+`JUMPSERVER_PASSWORD`） |
 
-PrivateToken 在堡垒机上拿：v5 是 `设置 → API 授权`，v4 是 `用户 → API 密钥`。
+凭据两种形态两版通用：**PrivateToken**（`Authorization: Token <key>`，不过期）或**账号密码登录换 Bearer**
+（`POST /api/v1/authentication/auth/`，会过期、自动续）。
+⚠️ **PrivateToken 两版都没有创建 / 读取它的 API** —— 在堡垒机主机上用 Django shell
+`u.create_private_token()` / `u.private_token.key` 签发与读取；拿不到时改用账号密码登录。
+⚠️ v5 UI 的「API Key / API 授权」是 AccessKey（AK/SK 签名），**不是**本服务用的 PrivateToken。
+按 JumpServer 版本怎么选凭据、各版本支持哪些能力，见 [`docs/USAGE.md`](docs/USAGE.md)。
 
 ---
 
@@ -275,7 +281,9 @@ main 包** ⇒ 子命令的实现只能在 `cmd/` 下。
 | 文档 | 内容 |
 |---|---|
 | [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md) | 环境变量、接线、资产上线流程、自检、工具选择速查、故障对照表 |
+| [`docs/USAGE.md`](docs/USAGE.md) | **按 JumpServer 版本的使用指南**：各版本能力矩阵、PrivateToken 能不能拿、登录凭据、自检与排障 |
 | [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) | 构建、发布、迭代流程、常见坑 |
+| [`llms.txt`](llms.txt) | 给 LLM 的仓库速览（版本、凭据、文档索引） |
 | [`docs/OCTOP.md`](docs/OCTOP.md) | 接入 Octop：自定义 MCP 连接器、skill 插件、专家包与私有市场 |
 | [`integrations/README.md`](integrations/README.md) | 接入其它 AI 客户端：ZCode / MiniMax / CodeBuddy / Qoder / WorkBuddy / 豆包工作 / 小米 MiMo Desktop + 通用模板 |
 | [`skills/`](skills/) | 给 AI agent 的操作手册（3 个 skill） |

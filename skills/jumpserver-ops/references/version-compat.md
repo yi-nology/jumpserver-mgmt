@@ -1,5 +1,7 @@
 # 共享参考：JumpServer 版本差异（v4 / v5 各版本）
 
+> 面向使用者的按版本指南（能力矩阵、凭据怎么拿、自检）：[`docs/USAGE.md`](https://github.com/yi-nology/jumpserver-mgmt/blob/main/docs/USAGE.md)。
+
 > **2026-12-23 更新**：JumpServer **5.3.0** 已发布，本文件从「v4 与 v5 只差委派方案」
 > 升级为**版本矩阵 + 精确 release 探测 + 能力清单**。所有结论对着上游源码核过：
 >
@@ -101,13 +103,15 @@ GET /api/v1/settings/public/open/        # v4 / v5 都是 AllowAny
 两个 `--doctor` 的 `version` 行显示精确版本，**配置值与探测值不一致时是 WARN**，并建议
 `set JUMPSERVER_VERSION=<探测到的精确版本>`。
 
+⚠️ **PrivateToken 怎么拿**：两版都**认** `Authorization: Token <key>`，但 v4.10.20-lts / v5.2.1 / v5.3.0 的认证路由都**没有** private-token 端点 ⇒ 在堡垒机主机用 Django shell `u.create_private_token()` / `u.private_token.key`；拿不到就用账号密码登录换 Bearer（`JUMPSERVER_USERNAME`+`JUMPSERVER_PASSWORD`，两版都有）。详见 [`docs/USAGE.md`](https://github.com/yi-nology/jumpserver-mgmt/blob/main/docs/USAGE.md) §1.1。
+
 ---
 
 ## 2. 能力模型：代码问能力，不问版本
 
 **差异只有一张清单**：kit 的 `pkg/jmsapi/capability.go` 的 `capabilityDecls`。
 每行有：`Versions`（哪些代次）+ `Since`（该代次里从哪个 release 起）+ `Cost`（缺了它损失什么）
-+ `AbsenceAdvice`（怎么修）。今天有四项：
++ `AbsenceAdvice`（怎么修）。今天有六项：
 
 | Capability | Const | 代次 / Since | 用途 |
 |---|---|---|---|
@@ -115,6 +119,8 @@ GET /api/v1/settings/public/open/        # v4 / v5 都是 AllowAny
 | Agent / MCP audit API | `CapAgentAudit` | v5 / `5.3.0` | `jms_agent_sessions`、`jms_agent_actions` |
 | personal Agent / MCP client inventory | `CapAgentClients` | v5 / `5.3.0` | `jms_agent_clients_list` |
 | agent/user log category filter | `CapLogCategory` | v5 / `5.3.0` | `jms_sessions_list` / `jms_file_transfers` 的 `category` |
+| personal security overview | `CapSecurityOverview` | v5 / `5.3.0` | `jms_security_overview` |
+| user credential overview | `CapUserCredentials` | v5 / `5.3.0` | `jms_user_credentials` |
 
 **三态**（`CapabilityPresent` / `Absent` / `Unknown`），没有折叠布尔：
 
