@@ -282,7 +282,9 @@ present / absent / unknown，键如 `agent_mcp_audit`）；两个 `--doctor` 的
 
 #### 5.3.0 对齐了什么
 
-- 新工具 `jms_agent_sessions` / `jms_agent_actions` / `jms_agent_clients_list`（5.3+ 门控）；
+- 新工具（5 个，均 5.3+ 门控）：`jms_agent_sessions` / `jms_agent_actions` / `jms_agent_clients_list` /
+  `jms_security_overview`（个人安全凭据概览）/ `jms_user_credentials`（用户凭据总览）；
+- Agent 审计支持 `org_id` / `since` 过滤（已删资产按标签回退匹配并给出说明）；
 - `jms_sessions_list` / `jms_file_transfers` 的 `category` 参数（5.3+ 门控）；
 - `jms_session_replay` 支持 5.x **V5 录像归档**（`.replay.json` + `.part.cast.gz` 分段拼接；
   MP4 视频明确报「非文本」）；

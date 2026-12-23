@@ -149,7 +149,11 @@ GET /api/v1/settings/public/open/        # v4 / v5 都是 AllowAny
 | `jms_security_overview` | `/authentication/security-overview/` | `IsValidUser`（个人） | 登录/资产会话数 + access key（含 90 天未用）/temp token/connection token/SSH key/passkey/access token 计数 + MFA 状态 |
 | `jms_user_credentials` | `/audits/user-credentials/` | `rbac.view_usercredential` | 每用户的 SSH key / access key / passkey 启用与总数、是否有 private token；支持 search/is_active/tokenless_only |
 
-三个工具在非 5.3 上**先问能力再拒绝**（不碰端点），403 是错误不是空列表。
+五个工具在非 5.3 上**先问能力再拒绝**（不碰端点），403 是错误不是空列表。
+
+Agent 审计过滤补充：两个审计工具都支持 `org_id` / `since`（日期；读不出来就拒绝，不当作无过滤）；
+`asset` 命名的资产已从清单删除时（`ErrAssetNotFound`）按审计行自带的 `asset_name`/`asset_address`
+回退匹配并在 `note` 说明 —— 与 `jms_file_transfers`/`jms_asset_evidence` 同一规则。
 
 ### 3.2 既有工具的 5.3 扩展
 

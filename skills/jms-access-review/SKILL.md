@@ -295,6 +295,25 @@ jms_security_review {"days":30}
 ⚠️ 失败登录**不等于**爆破：同时有成功登录的地址是正常客户端偶尔打错密钥。
 判定用的是「失败多且几乎没有成功」。
 
+## 6c. Agent / MCP 行为与凭据卫生（JumpServer 5.3.0+）
+
+5.3.0 起可以审计经 MCP 授权的 AI Agent 行为，并查看凭据计数。工具先问能力：
+5.2.1 及更早版本会直接返回「升级到 5.3.0」的能力拒绝句（不触达端点）。
+
+| 问题 | 工具 |
+|---|---|
+| 哪些 MCP 客户端被授权、授权到什么时候 | `jms_agent_clients_list`（个人视图） |
+| 谁授权哪个 MCP 客户端连了哪台资产（会话） | `jms_agent_sessions {"user":"alice","since":"2026-12-20"}` |
+| 这些会话具体跑了什么操作、结果如何 | `jms_agent_actions {"session_id":"<id>","kind":"execute_command"}` |
+| 普通会话里怎么把 Agent 的与人操作的区分开 | `jms_sessions_list {"category":"agent"}`（`AH` 算 user） |
+| 文件传输来自 Agent 还是人 | `jms_file_transfers {"category":"agent"}` |
+| 我自己的会话/密钥/MFA 现状 | `jms_security_overview` |
+| 每个人有几把 SSH key/access key/passkey、有没有 private token | `jms_user_credentials {"tokenless_only":true}` |
+
+⚠️ 两个审计权限独立：`terminal.view_agentsession` 与 `terminal.view_agentaction`；
+只有一个权限时另一个工具会 **403 报错**，不是空列表。审计行 `result` 已脱敏截断。
+⚠️ 资产已从堡垒机删除时，`asset` 过滤会按审计行标签回退并在 note 里说明。
+
 ## 7. 离线/离职核查清单
 
 1. `jms_user_access {"user":"<人>"}` —— 他能碰哪些资产
