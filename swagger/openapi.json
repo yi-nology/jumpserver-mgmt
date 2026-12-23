@@ -343,6 +343,14 @@
             "type": "string",
             "description": "only actions using this asset account"
           },
+          "org_id": {
+            "type": "string",
+            "description": "only actions in this organization id"
+          },
+          "since": {
+            "type": "string",
+            "description": "only actions created at or after this date, e.g. 2026-12-20"
+          },
           "search": {
             "type": "string",
             "description": "substring match on user, asset, client, kind, status or result"
@@ -398,6 +406,14 @@
           "account": {
             "type": "string",
             "description": "only sessions using this asset account"
+          },
+          "org_id": {
+            "type": "string",
+            "description": "only sessions in this organization id"
+          },
+          "since": {
+            "type": "string",
+            "description": "only sessions created at or after this date, e.g. 2026-12-20"
           },
           "search": {
             "type": "string",

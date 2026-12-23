@@ -31,6 +31,7 @@ type agentFakeState struct {
 	version        string
 	forbidActions  bool
 	forbidOverview bool
+	emptyAssets    bool
 	auditHits      int
 	clientHits     int
 	overviewHits   int
@@ -61,6 +62,10 @@ func agentFakeBastion(t *testing.T, state *agentFakeState) http.Handler {
 				"id": "u-admin", "username": "admin", "name": "Administrator", "is_superuser": true,
 			})
 		case "/api/v1/assets/assets/":
+			if state.emptyAssets {
+				jsonOK(w, map[string]any{"count": 0, "results": []map[string]any{}})
+				return
+			}
 			jsonOK(w, map[string]any{"count": 1, "results": []map[string]any{
 				{"id": "A1", "name": "web-01", "address": "10.0.0.1", "platform": map[string]any{"name": "Linux"}},
 			}})
@@ -77,7 +82,7 @@ func agentFakeBastion(t *testing.T, state *agentFakeState) http.Handler {
 					"date_created": "2026/12/20 10:00:00 +0800", "date_expires": "2026/12/27 10:00:00 +0800",
 				},
 				{
-					"id": "s2", "user_id": "u2", "user_display": "Bob(bob)", "org_id": "o1",
+					"id": "s2", "user_id": "u2", "user_display": "Bob(bob)", "org_id": "o2",
 					"client_id": "cli-2", "asset_id": "A2", "asset_name": "db-01", "asset_address": "10.0.0.2",
 					"account": "dba", "account_name": "db", "protocol": "mysql",
 					"status": "closed", "status_display": "Closed",
@@ -485,5 +490,43 @@ func TestUserCredentialsReads53DataAndFilters(t *testing.T) {
 	noSecret := testsupport.CallToolJSON(t, cs, "jms_user_credentials", map[string]any{"tokenless_only": true})
 	if noSecret["count"].(float64) != 2 {
 		t.Errorf("no_secret result = %v, want bob and carol", noSecret)
+	}
+}
+
+func TestAgentAuditFiltersOrgSinceAndDeletedAsset(t *testing.T) {
+	state := &agentFakeState{version: "v5.3.0-ce"}
+	cs := agentSession(t, state)
+
+	byOrg := testsupport.CallToolJSON(t, cs, "jms_agent_sessions", map[string]any{"org_id": "o2"})
+	if byOrg["count"].(float64) != 1 || byOrg["items"].([]any)[0].(map[string]any)["id"] != "s2" {
+		t.Errorf("org filter result = %v, want s2 only", byOrg)
+	}
+	bySince := testsupport.CallToolJSON(t, cs, "jms_agent_sessions", map[string]any{"since": "2026-12-21"})
+	if bySince["count"].(float64) != 1 || bySince["items"].([]any)[0].(map[string]any)["id"] != "s2" {
+		t.Errorf("since filter result = %v, want s2 only", bySince)
+	}
+	msg := callExpectError(t, cs, "jms_agent_sessions", map[string]any{"since": "nonsense"})
+	if !strings.Contains(msg, "cannot read since") {
+		t.Errorf("bad since message = %q, want it to say the date could not be read", msg)
+	}
+	byActionSince := testsupport.CallToolJSON(t, cs, "jms_agent_actions", map[string]any{"since": "2026-12-21"})
+	if byActionSince["count"].(float64) != 1 || byActionSince["items"].([]any)[0].(map[string]any)["id"] != "a2" {
+		t.Errorf("actions since result = %v, want a2 only", byActionSince)
+	}
+
+	// A deleted asset is no longer in /assets/assets/: the filter falls back
+	// to the label the audit row carries, and says so in the note.
+	deleted := &agentFakeState{version: "v5.3.0-ce", emptyAssets: true}
+	cs2 := agentSession(t, deleted)
+	sess := testsupport.CallToolJSON(t, cs2, "jms_agent_sessions", map[string]any{"asset": "web-01"})
+	if sess["count"].(float64) != 1 || sess["items"].([]any)[0].(map[string]any)["id"] != "s1" {
+		t.Errorf("deleted-asset session fallback = %v, want s1 only", sess)
+	}
+	if note, _ := sess["note"].(string); !strings.Contains(note, "not in the bastion's list") {
+		t.Errorf("deleted-asset note = %q, want it to explain the label fallback", note)
+	}
+	acts := testsupport.CallToolJSON(t, cs2, "jms_agent_actions", map[string]any{"asset": "db-01"})
+	if acts["count"].(float64) != 1 || acts["items"].([]any)[0].(map[string]any)["id"] != "a2" {
+		t.Errorf("deleted-asset action fallback = %v, want a2 only", acts)
 	}
 }

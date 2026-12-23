@@ -74,6 +74,64 @@ func rowAssetMatcher(row map[string]any) map[string]any {
 	}}
 }
 
+// agentAssetFilter is the asset filter for Agent audit rows. When the named
+// asset is still in the bastion's list it uses the shared AssetMatcher (id /
+// name / address); when the asset has been deleted (ErrAssetNotFound) it
+// falls back to matching the label the audit row carries, with a note — the
+// same rule jms_file_transfers and jms_asset_evidence follow, so history of a
+// deleted machine is still searchable.
+type agentAssetFilter struct {
+	matcher *repository.AssetMatcher
+	ref     string
+	note    string
+}
+
+func resolveAgentAssetFilter(ctx context.Context, c *repository.Client, ref string) (*agentAssetFilter, error) {
+	f := &agentAssetFilter{ref: strings.ToLower(strings.TrimSpace(ref))}
+	if ref == "" {
+		return f, nil
+	}
+	ids, meta, err := c.ResolveAssets(ctx, []string{ref})
+	switch {
+	case err == nil:
+		f.matcher = repository.NewAssetMatcher(ids, meta)
+	case errors.Is(err, jmsapi.ErrAssetNotFound):
+		f.note = "the asset is not in the bastion's list (" + err.Error() +
+			"); the trail was searched by the label its own records carry"
+	default:
+		return nil, err
+	}
+	return f, nil
+}
+
+func (f *agentAssetFilter) match(s map[string]any) bool {
+	if f == nil {
+		return true
+	}
+	if f.matcher != nil {
+		return f.matcher.Match(rowAssetMatcher(s))
+	}
+	if f.ref == "" {
+		return true
+	}
+	return strings.EqualFold(jmsapi.Str(s["asset_name"]), f.ref) ||
+		strings.EqualFold(jmsapi.Str(s["asset_address"]), f.ref)
+}
+
+// sinceDate reads a "since" argument once. An unreadable date is refused
+// rather than treated as "no filter": "no rows" and "your date is nonsense"
+// are different claims for a forensic tool.
+func sinceDate(raw string) (string, error) {
+	if strings.TrimSpace(raw) == "" {
+		return "", nil
+	}
+	d := normDate(raw)
+	if d == "" {
+		return "", fmt.Errorf("cannot read since=%q; use 2026-12-20 or 2026/12/20", raw)
+	}
+	return d, nil
+}
+
 // compactAuditResult renders an audit row's result value as a short, redacted
 // string. The audit API stores structured results (command output, error
 // objects); a raw object does not fit the contract's string row and may carry
@@ -108,6 +166,8 @@ func registerAgentSessions(r *reg.Registry, c *repository.Client) {
 		ClientID string `json:"client_id,omitempty" jsonschema:"only sessions from this MCP client id"`
 		Protocol string `json:"protocol,omitempty" jsonschema:"only sessions using this protocol (ssh, mysql, ...)"`
 		Account  string `json:"account,omitempty" jsonschema:"only sessions using this asset account"`
+		OrgID    string `json:"org_id,omitempty" jsonschema:"only sessions in this organization id"`
+		Since    string `json:"since,omitempty" jsonschema:"only sessions created at or after this date, e.g. 2026-12-20"`
 		Search   string `json:"search,omitempty" jsonschema:"substring match on user, asset, account, client or status"`
 		Limit    int    `json:"limit,omitempty" jsonschema:"max rows (default 30)"`
 	}
@@ -126,21 +186,29 @@ func registerAgentSessions(r *reg.Registry, c *repository.Client) {
 		if err != nil {
 			return render.Err(err)
 		}
-		var matcher *repository.AssetMatcher
-		if args.Asset != "" {
-			ids, meta, err := c.ResolveAssets(ctx, []string{args.Asset})
-			if err != nil {
-				return render.Err(err)
-			}
-			matcher = repository.NewAssetMatcher(ids, meta)
+		matcher, err := resolveAgentAssetFilter(ctx, c, args.Asset)
+		if err != nil {
+			return render.Err(err)
+		}
+		since, err := sinceDate(args.Since)
+		if err != nil {
+			return render.Failf("%v", err)
 		}
 		q := strings.ToLower(strings.TrimSpace(args.Search))
 		status := strings.ToLower(strings.TrimSpace(args.Status))
 		res := render.ListSpec[map[string]any, jmsms.AgentSessionAudit]{
 			Rows: rows,
 			Keep: func(s map[string]any) bool {
-				if matcher != nil && !matcher.Match(rowAssetMatcher(s)) {
+				if !matcher.match(s) {
 					return false
+				}
+				if args.OrgID != "" && !strings.EqualFold(jmsapi.Str(s["org_id"]), args.OrgID) {
+					return false
+				}
+				if since != "" {
+					if d := normDate(jmsapi.Str(s["date_created"])); d == "" || d < since {
+						return false
+					}
 				}
 				if args.User != "" && !repository.UserMatches(jmsapi.Str(firstNonEmpty(s, "user_display", "user")), args.User) {
 					return false
@@ -206,6 +274,9 @@ func registerAgentSessions(r *reg.Registry, c *repository.Client) {
 			notes = append(notes, "only "+jmsapi.Str(len(rows))+" of the "+jmsapi.Str(serverTotal)+
 				" agent sessions the bastion holds were read; older sessions may exist and are NOT in this answer")
 		}
+		if matcher.note != "" {
+			notes = append(notes, matcher.note)
+		}
 		res.Note = strings.Join(notes, "; ")
 		return render.Text(res)
 	})
@@ -221,6 +292,8 @@ func registerAgentActions(r *reg.Registry, c *repository.Client) {
 		ClientID  string `json:"client_id,omitempty" jsonschema:"only actions from this MCP client id"`
 		Protocol  string `json:"protocol,omitempty" jsonschema:"only actions using this protocol"`
 		Account   string `json:"account,omitempty" jsonschema:"only actions using this asset account"`
+		OrgID     string `json:"org_id,omitempty" jsonschema:"only actions in this organization id"`
+		Since     string `json:"since,omitempty" jsonschema:"only actions created at or after this date, e.g. 2026-12-20"`
 		Search    string `json:"search,omitempty" jsonschema:"substring match on user, asset, client, kind, status or result"`
 		Limit     int    `json:"limit,omitempty" jsonschema:"max rows (default 50)"`
 	}
@@ -239,13 +312,13 @@ func registerAgentActions(r *reg.Registry, c *repository.Client) {
 		if err != nil {
 			return render.Err(err)
 		}
-		var matcher *repository.AssetMatcher
-		if args.Asset != "" {
-			ids, meta, err := c.ResolveAssets(ctx, []string{args.Asset})
-			if err != nil {
-				return render.Err(err)
-			}
-			matcher = repository.NewAssetMatcher(ids, meta)
+		matcher, err := resolveAgentAssetFilter(ctx, c, args.Asset)
+		if err != nil {
+			return render.Err(err)
+		}
+		since, err := sinceDate(args.Since)
+		if err != nil {
+			return render.Failf("%v", err)
 		}
 		q := strings.ToLower(strings.TrimSpace(args.Search))
 		kind := strings.ToLower(strings.TrimSpace(args.Kind))
@@ -256,8 +329,16 @@ func registerAgentActions(r *reg.Registry, c *repository.Client) {
 				if args.SessionID != "" && !strings.EqualFold(jmsapi.Str(s["session_id"]), args.SessionID) {
 					return false
 				}
-				if matcher != nil && !matcher.Match(rowAssetMatcher(s)) {
+				if !matcher.match(s) {
 					return false
+				}
+				if args.OrgID != "" && !strings.EqualFold(jmsapi.Str(s["org_id"]), args.OrgID) {
+					return false
+				}
+				if since != "" {
+					if d := normDate(jmsapi.Str(s["date_created"])); d == "" || d < since {
+						return false
+					}
 				}
 				if args.User != "" && !repository.UserMatches(jmsapi.Str(firstNonEmpty(s, "user_display", "user")), args.User) {
 					return false
@@ -340,6 +421,9 @@ func registerAgentActions(r *reg.Registry, c *repository.Client) {
 		if serverTotal > len(rows) {
 			notes = append(notes, "only "+jmsapi.Str(len(rows))+" of the "+jmsapi.Str(serverTotal)+
 				" agent actions the bastion holds were read; older actions may exist and are NOT in this answer")
+		}
+		if matcher.note != "" {
+			notes = append(notes, matcher.note)
 		}
 		res.Note = strings.Join(notes, "; ")
 		return render.Text(res)
