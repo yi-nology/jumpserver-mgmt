@@ -122,3 +122,32 @@ func TestCastTextReportsMp4ArchiveClearly(t *testing.T) {
 		t.Errorf("error = %v, want it to say the recording is MP4 video", err)
 	}
 }
+
+// The parser streams lines: blank lines, a header line, non-output rows and
+// a last row without a trailing newline are all handled.
+func TestAsciinemaToTextEdgeCases(t *testing.T) {
+	raw := "{\"version\":2}\n\n[0.1,\"i\",\"typed secret\"]\n[0.2,\"o\",\"visible\"]\nnot json\n[0.3,\"o\",\" tail\"]"
+	got := AsciinemaToText([]byte(raw))
+	if got != "visible tail" {
+		t.Errorf("AsciinemaToText = %q, want %q", got, "visible tail")
+	}
+}
+
+// A V5 part member that is not gzip-compressed (magic detection, not the
+// file name) is still read as asciinema.
+func TestCastTextReadsUncompressedPartMember(t *testing.T) {
+	f := makeTar(t, []struct {
+		name string
+		body []byte
+	}{
+		{"sess6.replay.json", []byte(`{"id":"sess6","type":"asciicast","files":[{"name":"sess6.0.part.cast"}]}`)},
+		{"sess6.0.part.cast", []byte("[0.0,\"o\",\"plain cast\\r\\n\"]\n")},
+	})
+	text, err := castTextFromFile(f)
+	if err != nil {
+		t.Fatalf("castTextFromFile: %v", err)
+	}
+	if !strings.Contains(text, "plain cast") {
+		t.Errorf("text = %q, want the plain cast output", text)
+	}
+}

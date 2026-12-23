@@ -8,6 +8,7 @@ package repository
 import (
 	"archive/tar"
 	"bufio"
+	"bytes"
 	"compress/gzip"
 	"context"
 	"encoding/json"
@@ -174,22 +175,29 @@ func readCastMember(r io.Reader) ([]byte, error) {
 }
 
 func AsciinemaToText(raw []byte) string {
+	// Stream line by line: strings.Split(string(raw)) copied the whole cast
+	// into one string and then into a slice of every line before any row was
+	// even parsed. bufio.Reader keeps memory bounded per line and handles a
+	// final line without a newline as well.
 	var b strings.Builder
-	for _, line := range strings.Split(string(raw), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" {
-			continue
+	br := bufio.NewReader(bytes.NewReader(raw))
+	for {
+		line, err := br.ReadBytes('\n')
+		line = bytes.TrimSpace(line)
+		if len(line) > 0 {
+			var row []json.RawMessage
+			if json.Unmarshal(line, &row) == nil && len(row) >= 3 {
+				var kind string
+				if json.Unmarshal(row[1], &kind) == nil && kind == "o" {
+					var data string
+					if json.Unmarshal(row[2], &data) == nil {
+						b.WriteString(data)
+					}
+				}
+			}
 		}
-		var row []json.RawMessage
-		if json.Unmarshal([]byte(line), &row) != nil || len(row) < 3 {
-			continue
-		}
-		var kind, data string
-		if json.Unmarshal(row[1], &kind) != nil || json.Unmarshal(row[2], &data) != nil {
-			continue
-		}
-		if kind == "o" {
-			b.WriteString(data)
+		if err != nil {
+			break
 		}
 	}
 	return b.String()
