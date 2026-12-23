@@ -29,7 +29,8 @@ JumpServer **v5.0** 堡垒机的精简 MCP（Model Context Protocol）工具集�
 （实测：v5 `v5.2.1-ce`、v4 `v4.10.19-ce`），解析成代次 + 精确 release；拿不到才回退到
 「`chat-ai/runtime-store/` vs 必缺路径」的双探测（只得出代次）。`JUMPSERVER_VERSION` 可填
 `auto` / `v4` / `v5` / 精确 release（`v5.3.0`、`v5.2.1-ce`）。`jms_status` 会报
-`version` / `release` / `edition`，两个 `--doctor` 的 `version` 行会报精确版本并提示配置不一致。
+`version` / `release` / `edition` / `capabilities`（各能力三态），两个 `--doctor` 的
+`version` 行会报精确版本并提示配置不一致。
 
 **5.3.0 新增的端点（只在 5.3+）**：
 

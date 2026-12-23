@@ -14294,6 +14294,12 @@
               "null",
               "string"
             ]
+          },
+          "capabilities": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -21840,7 +21846,7 @@
     },
     "/api/v1/tools/jms_status/invoke": {
       "post": {
-        "description": "[risk: read] Check JumpServer reachability, API auth, version and asset counts. Start here for a quick look at whether the bastion answers and how big it is; use jms_doctor when you need the deeper check of what is misconfigured.",
+        "description": "[risk: read] Check JumpServer reachability, API auth, version (generation + exact release), capability states (which version-gated features exist here), and asset counts. Start here for a quick look at whether the bastion answers and how big it is; use jms_doctor when you need the deeper check of what is misconfigured.",
         "operationId": "invoke_jms_status",
         "requestBody": {
           "content": {

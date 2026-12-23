@@ -276,7 +276,8 @@ POST /api/v1/authentication/auth/  {"username": "...", "password": "..."}
 - 执行面委派凭据用 `MayPresent`（未知算有 —— 宁慢勿宽）；
 - 5.3 只读工具用 `Present`（未知先拒绝，不去打可能 404 的端点）。
 
-`jms_status` 报 `version` / `release` / `edition`；两个 `--doctor` 的 `version` 行显示精确版本，
+`jms_status` 报 `version` / `release` / `edition`，以及 `capabilities`（每个能力的三态
+present / absent / unknown，键如 `agent_mcp_audit`）；两个 `--doctor` 的 `version` 行显示精确版本，
 配置值与探测值不一致时报 WARN。
 
 #### 5.3.0 对齐了什么

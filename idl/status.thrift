@@ -59,4 +59,6 @@ struct BastionStatus {
   12: optional string release,
   /** 版本后缀（ce / ee）。 */
   13: optional string edition,
+  /** 各能力的状态（present / absent / unknown），键是能力名（如 agent_mcp_audit）。 */
+  14: optional map<string, string> capabilities,
 }

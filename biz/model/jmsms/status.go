@@ -89,19 +89,20 @@ func (p *LoginCheckVerdict) String() string {
 }
 
 type BastionStatus struct {
-	AuthOk          bool             `thrift:"auth_ok,1,required" json:"auth_ok"`
-	BaseURL         string           `thrift:"base_url,2,required" json:"base_url"`
-	AssetByPlatform map[string]int32 `thrift:"asset_by_platform,3,required" json:"asset_by_platform"`
-	ConnectivityOk  *int32           `thrift:"connectivity_ok,4,optional" json:"connectivity_ok,omitempty"`
-	ConnectivityErr *int32           `thrift:"connectivity_err,5,optional" json:"connectivity_err,omitempty"`
-	AssetTotal      *int32           `thrift:"asset_total,6,optional" json:"asset_total,omitempty"`
-	User            *string          `thrift:"user,7,optional" json:"user,omitempty"`
-	Name            *string          `thrift:"name,8,optional" json:"name,omitempty"`
-	Error           *string          `thrift:"error,9,optional" json:"error,omitempty"`
-	Note            *string          `thrift:"note,10,optional" json:"note,omitempty"`
-	Version         *string          `thrift:"version,11,optional" json:"version,omitempty"`
-	Release         *string          `thrift:"release,12,optional" json:"release,omitempty"`
-	Edition         *string          `thrift:"edition,13,optional" json:"edition,omitempty"`
+	AuthOk          bool              `thrift:"auth_ok,1,required" json:"auth_ok"`
+	BaseURL         string            `thrift:"base_url,2,required" json:"base_url"`
+	AssetByPlatform map[string]int32  `thrift:"asset_by_platform,3,required" json:"asset_by_platform"`
+	ConnectivityOk  *int32            `thrift:"connectivity_ok,4,optional" json:"connectivity_ok,omitempty"`
+	ConnectivityErr *int32            `thrift:"connectivity_err,5,optional" json:"connectivity_err,omitempty"`
+	AssetTotal      *int32            `thrift:"asset_total,6,optional" json:"asset_total,omitempty"`
+	User            *string           `thrift:"user,7,optional" json:"user,omitempty"`
+	Name            *string           `thrift:"name,8,optional" json:"name,omitempty"`
+	Error           *string           `thrift:"error,9,optional" json:"error,omitempty"`
+	Note            *string           `thrift:"note,10,optional" json:"note,omitempty"`
+	Version         *string           `thrift:"version,11,optional" json:"version,omitempty"`
+	Release         *string           `thrift:"release,12,optional" json:"release,omitempty"`
+	Edition         *string           `thrift:"edition,13,optional" json:"edition,omitempty"`
+	Capabilities    map[string]string `thrift:"capabilities,14,optional" json:"capabilities,omitempty"`
 }
 
 func NewBastionStatus() *BastionStatus {
@@ -213,6 +214,15 @@ func (p *BastionStatus) GetEdition() (v string) {
 	return *p.Edition
 }
 
+var BastionStatus_Capabilities_DEFAULT map[string]string
+
+func (p *BastionStatus) GetCapabilities() (v map[string]string) {
+	if !p.IsSetCapabilities() {
+		return BastionStatus_Capabilities_DEFAULT
+	}
+	return p.Capabilities
+}
+
 func (p *BastionStatus) IsSetConnectivityOk() bool {
 	return p.ConnectivityOk != nil
 }
@@ -251,6 +261,10 @@ func (p *BastionStatus) IsSetRelease() bool {
 
 func (p *BastionStatus) IsSetEdition() bool {
 	return p.Edition != nil
+}
+
+func (p *BastionStatus) IsSetCapabilities() bool {
+	return p.Capabilities != nil
 }
 
 func (p *BastionStatus) String() string {

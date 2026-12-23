@@ -327,4 +327,45 @@ func TestStatusReportsTheExactRelease(t *testing.T) {
 	if out["edition"] != "ce" {
 		t.Errorf("edition = %v, want ce", out["edition"])
 	}
+	caps, ok := out["capabilities"].(map[string]any)
+	if !ok {
+		t.Fatalf("capabilities = %v (%T), want an object", out["capabilities"], out["capabilities"])
+	}
+	if caps["chat_ai_delegation"] != "present" || caps["agent_mcp_audit"] != "present" ||
+		caps["agent_mcp_clients"] != "present" || caps["agent_log_category"] != "present" {
+		t.Errorf("capabilities = %v, want all four present on 5.3.0", caps)
+	}
+}
+
+// The capability map is the three-valued fact: on 5.2.1 the 5.3 features
+// are absent, while a bare generation (release unknown) leaves them
+// unknown. A status caller can therefore tell "not supported" from
+// "could not tell" without calling a 5.3 tool to find out.
+func TestStatusCapabilitiesReflectTheRelease(t *testing.T) {
+	for _, tc := range []struct {
+		version string
+		want    map[string]string
+	}{
+		{"v5.2.1-ce", map[string]string{
+			"chat_ai_delegation": "present", "agent_mcp_audit": "absent",
+			"agent_mcp_clients": "absent", "agent_log_category": "absent",
+		}},
+		{"v5", map[string]string{
+			"chat_ai_delegation": "present", "agent_mcp_audit": "unknown",
+			"agent_mcp_clients": "unknown", "agent_log_category": "unknown",
+		}},
+	} {
+		state := &agentFakeState{version: tc.version}
+		cs := agentSession(t, state)
+		out := testsupport.CallToolJSON(t, cs, "jms_status", map[string]any{})
+		caps, ok := out["capabilities"].(map[string]any)
+		if !ok {
+			t.Fatalf("%s: capabilities = %v (%T), want an object", tc.version, out["capabilities"], out["capabilities"])
+		}
+		for k, want := range tc.want {
+			if caps[k] != want {
+				t.Errorf("%s: capability %s = %v, want %s", tc.version, k, caps[k], want)
+			}
+		}
+	}
 }

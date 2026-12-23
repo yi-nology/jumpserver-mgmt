@@ -30,7 +30,7 @@ type statusArgs struct{}
 func RegisterStatusTools(r *reg.Registry, c *repository.Client) {
 	reg.Add(r, &mcp.Tool{
 		Name:         "jms_status",
-		Description:  "Check JumpServer reachability, API auth, version and asset counts. Start here for a quick look at whether the bastion answers and how big it is; use jms_doctor when you need the deeper check of what is misconfigured.",
+		Description:  "Check JumpServer reachability, API auth, version (generation + exact release), capability states (which version-gated features exist here), and asset counts. Start here for a quick look at whether the bastion answers and how big it is; use jms_doctor when you need the deeper check of what is misconfigured.",
 		OutputSchema: render.Schema[jmsms.BastionStatus](),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ statusArgs) (*mcp.CallToolResult, any, error) {
 		out := &jmsms.BastionStatus{
@@ -52,6 +52,15 @@ func RegisterStatusTools(r *reg.Registry, c *repository.Client) {
 			if rel.Edition != "" {
 				out.Edition = jms.Opt(rel.Edition)
 			}
+		}
+
+		// Every declared capability with its three-valued state, so a caller
+		// can see what this deployment can do (e.g. 5.3 Agent/MCP audit is
+		// present on 5.3.0, absent on 5.2.1, unknown when only the generation
+		// was established) without calling a tool to find out.
+		out.Capabilities = map[string]string{}
+		for _, decl := range jmsapi.CapabilityDeclarations() {
+			out.Capabilities[string(decl.Capability)] = profile.State(decl.Capability).String()
 		}
 
 		// Auth check and identity in one call: /users/profile/ answers with
