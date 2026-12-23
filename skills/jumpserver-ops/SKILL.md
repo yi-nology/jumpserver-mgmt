@@ -24,7 +24,7 @@ metadata:
 
 | 服务器 | 用途 | 工具数 |
 |---|---|---|
-| `jumpserver` | **管理面**：资产、账号、权限、用户、资产树、命令过滤、审计 | 97 |
+| `jumpserver` | **管理面**：资产、账号、权限、用户、资产树、命令过滤、审计、Agent-MCP 审计 | 100 |
 | `jms-exec` | **执行面**：在受管机器上跑命令、传文件 | 19（无 REST 凭据 18） |
 
 所有连接都经堡垒机（koko 2222），会话在 JumpServer 里有录像。
@@ -113,7 +113,10 @@ metadata:
     ├── 谁能登某资产          → jms_login_asset_check
     ├── 谁碰过这台机器        → jms_asset_touch_history（谁/何时/从哪/用什么账号）
     ├── 在这台机器上干了什么  → jms_asset_evidence（命令级时间线,凭证自动遮蔽）
-    ├── 什么文件被搬进搬出   → jms_file_transfers（谁传的/哪个文件/传去哪台/成没成）
+    ├── 什么文件被搬进搬出   → jms_file_transfers（谁传的/哪个文件/传去哪台/成没成；5.3+ 可按 category=agent|user|unknown 筛）
+    ├── Agent/MCP 会话审计    → jms_agent_sessions（5.3.0+：谁授权哪个 MCP 客户端连了哪台资产）
+    ├── Agent/MCP 操作审计    → jms_agent_actions（5.3.0+：connect/execute_command/file_* 及结果摘要）
+    ├── 我授权的 MCP 客户端   → jms_agent_clients_list（5.3.0+，个人列表）
     └── 高危操作不留长期凭证  → jms_delegation_call
         ├── 凭据配好了吗      → jms_delegation_status
         └── 它真的绑住了吗    → jms_delegation_probe（只读，逐条看堡垒机怎么拒）

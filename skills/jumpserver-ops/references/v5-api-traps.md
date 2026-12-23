@@ -526,3 +526,29 @@ internal/service、biz/router 四棵树）。
   身份显示 admin、实际是 zz_mcp_probe）。列表行是**列表事实**，不是身份事实。
 - ⚠️ 身份探不到时要**说探不到**（`jms_status.error` 说原因、doctor 报 WARN），
   不要退回列表启发式猜一个名字 —— 报错名字比不报更糟。
+
+## 39. JumpServer 5.3.0 新增与变化（2026-12 对上 v5.3.0 / KoKo v5.3.0 源码及 5.2.1 真机）
+
+- **版本探测**：先 `GET /api/v1/settings/public/open/`（AllowAny，**不要带 Authorization**：
+  失效 token 会让 DRF 把 200 变 401）读 `INTERFACE.version`（实测 v5 `v5.2.1-ce`、v4 `v4.10.19-ce`）；
+  拿不到才回退「`chat-ai/runtime-store/` vs 必缺路径」。精确 release 用来区分 5.2.1 与 5.3.0。
+- **Agent / MCP 审计**（5.3.0+，仅 v5）：
+  `/terminal/agent/audit/sessions/`（`terminal.view_agentsession`）与
+  `/terminal/agent/audit/actions/`（`terminal.view_agentaction`，**两个权限独立**）。
+  列表每页最多 **100** 行（`page_max_limit=100`）—— 旧分页 walker 以 1000 为页大小会误判读完；
+  已修复为按服务端 `count` 与实际行数续翻。`result` 是结构化对象（命令输出/错误），
+  工具层压成脱敏 JSON 文本。
+- **日志分类过滤**（5.3.0+）：`/terminal/sessions/?category=agent|user`（`user` 只排除
+  `login_from=AG`；`AH` = Agent initiated 的人类终端**算 user**）；
+  `/audits/ftp-logs/?category=agent|user|unknown`（按来源会话 login_from 分类；会话引用缺失 = unknown）。
+  非 5.3 不要发这两个参数：django-filter 不认识就**静默忽略**。
+- **个人 MCP 客户端**（5.3.0+）：`/authentication/user-agent-clients/` 是**个人视图**
+  （`IsValidUser`，GET 列表 + POST `{id}/revoke/`）；5.3 已移除管理员视角的旧
+  `agent-clients/` / `agent-client-authorizations/`。每次浏览器授权 7 天、每人最多 10 个客户端。
+- **录像 V5 归档**（5.3 KoKo）：`<session>.replay.json` 清单 + `<session>.0.part.cast.gz`
+  （`type=asciicast`）或 `.0.part.mp4`（视频）。旧 `jms_session_replay` 只见第一个
+  `.cast.gz` 成员就返回；现在按 tar 顺序拼接全部分段，MP4 明说「非终端文本」。
+- **旧 MCP 网关**：v4.10.x 的 `/api/v1/resources/` 聚合代理受 `MCP_ENABLED` 控制；
+  v5 已移除（5.3 的 Agent / MCP 是 KoKo `/koko/mcp` + Core OAuth）。
+- **5.3 未包工具的端点**：`/authentication/security-overview/`、`/audits/user-credentials/`、
+  `/settings/setting/search/`（见 docs/JUMPSERVER-API-NOTES.md）。

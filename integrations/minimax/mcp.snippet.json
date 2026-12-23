@@ -5,7 +5,7 @@
       "type": "stdio",
       "enabled": true,
       "configured": true,
-      "description": "管理 JumpServer 堡垒机自身：资产、账号、权限、用户、资产树、命令过滤、审计（97 个工具）。",
+      "description": "管理 JumpServer 堡垒机自身：资产、账号、权限、用户、资产树、命令过滤、审计、Agent-MCP 审计（100 个工具）。",
       "command": "/absolute/path/to/jumpserver-mgmt",
       "args": [],
       "env": {

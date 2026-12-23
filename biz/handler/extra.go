@@ -223,8 +223,9 @@ func RegisterReplayTools(r *reg.Registry, c *repository.Client) {
 	reg.Add(r, &mcp.Tool{
 		Name: "jms_session_replay",
 		Description: "Fetch a recorded session: its metadata plus the terminal text extracted from the asciinema " +
-			"recording. The raw download is a tar of a .cast.gz (asciinema JSONL, where each row is " +
-			"[time, \"o\", \"data\"]) and a .json sidecar. Prefer jms_session_transcript for command-level detail; " +
+			"recording. Supports the legacy .cast.gz archive and JumpServer 5.x V5 part archives " +
+			"(.replay.json + .N.part.cast.gz segments, concatenated in order); an MP4 video recording (RDP/VNC) " +
+			"is reported as non-text. Prefer jms_session_transcript for command-level detail; " +
 			"use this when you need the raw terminal rendering or the record is not in the command log.",
 		OutputSchema: render.Schema[jmsms.SessionReplay](),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, args replayArgs) (*mcp.CallToolResult, any, error) {

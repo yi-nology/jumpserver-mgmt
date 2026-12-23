@@ -40,6 +40,7 @@ func Register(r *reg.Registry, c *repository.Client) {
 	handler.RegisterNetworkTools(r, c)
 
 	// What was done to it.
+	handler.RegisterAgentTools(r, c)
 	handler.RegisterAuditTools(r, c)
 	handler.RegisterAuditViewTools(r, c)
 	handler.RegisterEvidenceTools(r, c)

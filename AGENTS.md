@@ -4,7 +4,7 @@
 
 本仓 = JumpServer 堡垒机的**管理面** MCP 服务：改堡垒机自己的配置 ——
 资产 / 账号 / 权限 / 标签 / 命令过滤 / 登录 ACL / 审计检索 / 取证 / 委派 / 批量作业。
-**97 个工具**，一个二进制 `jumpserver-mgmt`。
+**100 个工具**，一个二进制 `jumpserver-mgmt`。
 面向人读的完整说明在 [`README.md`](README.md)，
 **配置与排障看 [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md)**。
 
@@ -37,7 +37,7 @@ cmd/                        # 子命令（入口层 import 的**普通包**，�
 ├── doctor/                 #   自检：接线与堡垒机配置
 └── tools/                  #   工具目录：名字、风险、确认要求；`tools openapi` 生成 HTTP 契约
 biz/
-├── handler/                # 97 个工具的实现（一个域一个文件，只做解码/编排/渲染）
+├── handler/                # 100 个工具的实现（一个域一个文件，只做解码/编排/渲染）
 ├── model/jmsms/            # 契约的生成物（thriftgo slim 模板，产物入库）
 └── router/                 # 装配：哪个域注册哪些工具
 internal/
@@ -345,7 +345,7 @@ AGENTS.md §4.1（协议层）。**管理面的实例**：`jms_file_transfers` �
   `note`），**行也有具名类型** —— 信封有类型而行没有，等于让调用方去猜行里的
   字段名，而少一个字段是看不见的。服务器在返回前按 schema 校验每一行。
 - ⚠️ **形状已知的工具要直接产出契约类型**（`jmsms.XxxResult`），不要现拼 map：
-  map 的键名写错编译期不报错，而契约类型写错编译期就红。管理面 97 个工具
+  map 的键名写错编译期不报错，而契约类型写错编译期就红。管理面 100 个工具
   现在全部有具名契约（`render.Object` 与 `render.List` 都已删除），
   **而且答案本身就是那个类型**（`internal/arch/management_test.go` 的 `TestTheAnswerTypesAreFoundMechanically` 盯着）。
 - ⚠️ **一个工具一个契约类型**：工具的几种答法（演练 / 被拦 / 跑了、列全部 /
@@ -404,13 +404,14 @@ AGENTS.md §4.1（协议层）。**管理面的实例**：`jms_file_transfers` �
 ## 3. 管理面专属铁律
 
 <!-- tools:mgmt -->
-1. **工具数是 97，被测试钉住。**
-   97 个工具的名字全集（守卫核对用，改工具要同步这里）：
+1. **工具数是 100，被测试钉住。**
+   100 个工具的名字全集（守卫核对用，改工具要同步这里）：
 
    `jms_access_matrix` / `jms_account_automation_create` / `jms_account_automation_executions` / `jms_account_automation_records`
    `jms_account_automation_run` / `jms_account_automations_list` / `jms_account_create` / `jms_account_delete`
-   `jms_account_update` / `jms_accounts_list` / `jms_asset_audit` / `jms_asset_create`
-   `jms_asset_delete` / `jms_asset_evidence` / `jms_asset_get` / `jms_asset_move`
+   `jms_account_update` / `jms_accounts_list` / `jms_agent_actions` / `jms_agent_clients_list`
+   `jms_agent_sessions` / `jms_asset_audit` / `jms_asset_create` / `jms_asset_delete`
+   `jms_asset_evidence` / `jms_asset_get` / `jms_asset_move`
    `jms_asset_touch_history` / `jms_asset_update` / `jms_assets_bulk_create` / `jms_assets_list`
    `jms_clipboard_acl_create` / `jms_clipboard_acl_delete` / `jms_clipboard_acl_update` / `jms_clipboard_acls`
    `jms_cmdfilter_create` / `jms_cmdfilter_delete` / `jms_cmdfilter_list` / `jms_cmdgroup_create`
@@ -434,14 +435,14 @@ AGENTS.md §4.1（协议层）。**管理面的实例**：`jms_file_transfers` �
    `jms_users_list`
    上面这份清单与工具表一致性守卫（`check_tool_docs.py`）机械核对。
    `biz/router/policy_test.go` 的 `TestToolCount` 直接写死
-   `if got := len(r.Specs()); got != 97` ⇒ 加一个工具**必须**改这个数（连同
+   `if got := len(r.Specs()); got != 100` ⇒ 加一个工具**必须**改这个数（连同
    README 与 skills 里引用的数字）。⚠️ 这个数**是给 agent 的契约**，不是内部计数：
    「这个 server 给我哪些工具」变了，就是变了。
    ⚠️ 同一个测试还查**目录与注册表一致**：策略表里有、注册表里没有（或反过来）都红。
 
 <!-- /tools:mgmt -->
-2. **契约域是 17 个。** `idl/`（摊平布局）下按域拆的 thrift：
-   `account` / `asset` / `automation` / `cmdfilter` / `delegation` / `evidence` /
+2. **契约域是 18 个。** `idl/`（摊平布局）下按域拆的 thrift：
+   `account` / `agent` / `asset` / `automation` / `cmdfilter` / `delegation` / `evidence` /
    `gather` / `job` / `network` / `permission` / `rbac` / `records` / `refs` /
    `security` / `status` / `touch` / `user`（外加入口 `jmsms.thrift`）。
    ⚠️ **每一份**都声明 `namespace go jmsms` —— 拆的是文件，不是词汇。
@@ -511,7 +512,7 @@ AGENTS.md §4.1（协议层）。**管理面的实例**：`jms_file_transfers` �
 | 编译 | `./script/build.sh` 无错（产物落在 `./bin/jumpserver-mgmt`） |
 | 单元测试 | 同脚本内置 `go test ./...`，必须全绿（脚本会打印失败日志，不吞掉） |
 | 启动 | `./script/bootstrap.sh` 能起一个进程（stdio 上说 JSON-RPC） |
-| 工具数 | **97**（`biz/router/policy_test.go` 钉住） |
+| 工具数 | **100**（`biz/router/policy_test.go` 钉住） |
 | 目录一致 | 策略表与注册表必须一一对应（同上） |
 | 契约 | 契约类型必须真被产出（`biz/model/jmsms/contract_test.go`）；**答案本身必须是契约类型**（`internal/arch/management_test.go` 的 `TestTheAnswerTypesAreFoundMechanically`） |
 | 分层 | 底座不得依赖任何服务；不得 import 执行面；IDL/包/模型三名对齐（`internal/arch/`） |
@@ -562,7 +563,7 @@ schema 校验只在答案被返回时才跑，所以「编译过 + 单元测试�
 | 文档 | 内容 |
 |---|---|
 | [`README.md`](README.md) | **对外入口**：定位、前置条件、五分钟装好、安全模型、已知行为 |
-| [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md) | 环境变量、接线、资产上线流程、自检、97 个工具速查、故障对照表 |
+| [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md) | 环境变量、接线、资产上线流程、自检、100 个工具速查、故障对照表 |
 | [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) | 构建、发布、迭代流程、验证要求、常见坑（**改代码前看这个**） |
 | [`docs/OCTOP.md`](docs/OCTOP.md) | 接入 Octop：自定义 MCP 连接器、skill 插件、专家包与私有市场 |
 | [`integrations/README.md`](integrations/README.md) | 接入其它 AI 客户端：ZCode / MiniMax / CodeBuddy / Qoder / WorkBuddy / 豆包工作 + 通用模板 |

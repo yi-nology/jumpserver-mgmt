@@ -308,6 +308,108 @@
         },
         "additionalProperties": false
       },
+      "ToolInput_jms_agent_actions": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "description": "only actions of this agent session id"
+          },
+          "kind": {
+            "type": "string",
+            "description": "operation kind: connect_asset, execute_command, file_read, file_write, file_upload, ..."
+          },
+          "status": {
+            "type": "string",
+            "description": "action status: queued, running, succeeded, failed, cancelled, awaiting_approval, ..."
+          },
+          "user": {
+            "type": "string",
+            "description": "only actions authorized by this JumpServer user"
+          },
+          "asset": {
+            "type": "string",
+            "description": "only actions on this asset (address/name/uuid)"
+          },
+          "client_id": {
+            "type": "string",
+            "description": "only actions from this MCP client id"
+          },
+          "protocol": {
+            "type": "string",
+            "description": "only actions using this protocol"
+          },
+          "account": {
+            "type": "string",
+            "description": "only actions using this asset account"
+          },
+          "search": {
+            "type": "string",
+            "description": "substring match on user, asset, client, kind, status or result"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "max rows (default 50)"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ToolInput_jms_agent_clients_list": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "substring match on client name or client id"
+          },
+          "status": {
+            "type": "string",
+            "description": "active or expired"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "max rows (default 20)"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ToolInput_jms_agent_sessions": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "string",
+            "description": "only sessions authorized by this JumpServer user"
+          },
+          "asset": {
+            "type": "string",
+            "description": "only sessions on this asset (address/name/uuid)"
+          },
+          "status": {
+            "type": "string",
+            "description": "agent session status: awaiting_approval, ready, rejected, closed"
+          },
+          "client_id": {
+            "type": "string",
+            "description": "only sessions from this MCP client id"
+          },
+          "protocol": {
+            "type": "string",
+            "description": "only sessions using this protocol (ssh, mysql, ...)"
+          },
+          "account": {
+            "type": "string",
+            "description": "only sessions using this asset account"
+          },
+          "search": {
+            "type": "string",
+            "description": "substring match on user, asset, account, client or status"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "max rows (default 30)"
+          }
+        },
+        "additionalProperties": false
+      },
       "ToolInput_jms_asset_audit": {
         "type": "object",
         "properties": {
@@ -1880,6 +1982,10 @@
             "type": "string",
             "description": "only transfers at or after this date, e.g. 2026/10/20"
           },
+          "category": {
+            "type": "string",
+            "description": "filter by source: agent, user, or unknown (JumpServer 5.3.0+)"
+          },
           "limit": {
             "type": "integer",
             "description": "max rows (default 30)"
@@ -3021,6 +3127,10 @@
           "search": {
             "type": "string",
             "description": "substring match on asset address or username"
+          },
+          "category": {
+            "type": "string",
+            "description": "filter by operation type: agent or user (JumpServer 5.3.0+)"
           }
         },
         "additionalProperties": false
@@ -4092,6 +4202,396 @@
               },
               "required": [
                 "username"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "total",
+          "truncated",
+          "items"
+        ],
+        "additionalProperties": true
+      },
+      "ToolOutput_jms_agent_actions": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "total": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "session_id": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "user_id": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "user": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "org_id": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "client_id": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "asset_id": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "asset_name": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "asset_address": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "account": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "account_name": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "protocol": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "kind": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "kind_display": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "status": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "status_display": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "terminal_session_id": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "request_hash": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "result": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "cancel_requested": {
+                  "type": [
+                    "null",
+                    "boolean"
+                  ]
+                },
+                "date_created": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "date_started": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "date_finished": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "result_expires_at": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "total",
+          "truncated",
+          "items"
+        ],
+        "additionalProperties": true
+      },
+      "ToolOutput_jms_agent_clients_list": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "total": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "client_id": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "status": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "expires_at": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "total",
+          "truncated",
+          "items"
+        ],
+        "additionalProperties": true
+      },
+      "ToolOutput_jms_agent_sessions": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "total": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "user_id": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "user": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "org_id": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "client_id": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "asset_id": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "asset_name": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "asset_address": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "account": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "account_name": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "protocol": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "status": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "status_display": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "terminal_session_id": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "date_created": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "date_expires": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                }
+              },
+              "required": [
+                "id"
               ],
               "additionalProperties": true
             }
@@ -13776,6 +14276,24 @@
               "null",
               "string"
             ]
+          },
+          "version": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "release": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "edition": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "required": [
@@ -14620,6 +15138,51 @@
             "properties": {
               "structured": {
                 "$ref": "#/components/schemas/ToolOutput_jms_accounts_list"
+              }
+            },
+            "type": "object"
+          }
+        ]
+      },
+      "ToolResult_jms_agent_actions": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/InvokeResult"
+          },
+          {
+            "properties": {
+              "structured": {
+                "$ref": "#/components/schemas/ToolOutput_jms_agent_actions"
+              }
+            },
+            "type": "object"
+          }
+        ]
+      },
+      "ToolResult_jms_agent_clients_list": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/InvokeResult"
+          },
+          {
+            "properties": {
+              "structured": {
+                "$ref": "#/components/schemas/ToolOutput_jms_agent_clients_list"
+              }
+            },
+            "type": "object"
+          }
+        ]
+      },
+      "ToolResult_jms_agent_sessions": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/InvokeResult"
+          },
+          {
+            "properties": {
+              "structured": {
+                "$ref": "#/components/schemas/ToolOutput_jms_agent_sessions"
               }
             },
             "type": "object"
@@ -16614,6 +17177,183 @@
         "summary": "调用工具 jms_accounts_list"
       }
     },
+    "/api/v1/tools/jms_agent_actions/invoke": {
+      "post": {
+        "description": "[risk: read] List JumpServer 5.3.0+ Agent / MCP audit actions (operations an agent ran: connect, execute_command, file_read/write/upload, open_terminal): who authorized it, which asset/account, the operation kind, status and a redacted result summary. Requires JumpServer 5.3.0+ and terminal.view_agentaction (independent of session audit). Use session_id to see one agent session's operations.",
+        "operationId": "invoke_jms_agent_actions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolInput_jms_agent_actions"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolResult_jms_agent_actions"
+                }
+              }
+            },
+            "description": "调用完成（is_error 说明结果；拒绝、失败与入参不合形状也是 200，与 stdio 应答逐字相同）"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "请求本身坏了（body 不是 JSON 对象 / 读不出 / 太大）"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "没有这个工具"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "服务端没能把调用送到工具（会话/传输层故障）"
+          }
+        },
+        "summary": "调用工具 jms_agent_actions"
+      }
+    },
+    "/api/v1/tools/jms_agent_clients_list/invoke": {
+      "post": {
+        "description": "[risk: read] List the MCP clients the CALLING user has authorized on JumpServer 5.3.0+ (name, client id, status, authorization expiry). This is a personal inventory — it never lists another user's clients and cannot revoke them. Requires JumpServer 5.3.0+; a 403/404 on older releases is reported by the capability gate before any call.",
+        "operationId": "invoke_jms_agent_clients_list",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolInput_jms_agent_clients_list"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolResult_jms_agent_clients_list"
+                }
+              }
+            },
+            "description": "调用完成（is_error 说明结果；拒绝、失败与入参不合形状也是 200，与 stdio 应答逐字相同）"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "请求本身坏了（body 不是 JSON 对象 / 读不出 / 太大）"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "没有这个工具"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "服务端没能把调用送到工具（会话/传输层故障）"
+          }
+        },
+        "summary": "调用工具 jms_agent_clients_list"
+      }
+    },
+    "/api/v1/tools/jms_agent_sessions/invoke": {
+      "post": {
+        "description": "[risk: read] List JumpServer 5.3.0+ Agent / MCP audit sessions: which user authorized which MCP client to reach which asset, under what protocol and account, and whether the session is still ready or closed. Requires JumpServer 5.3.0+ and terminal.view_agentsession. Use jms_agent_actions for what each session did; jms_sessions_list is the ordinary user-session trail (Agent-initiated human terminals appear there as login_from=AH).",
+        "operationId": "invoke_jms_agent_sessions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolInput_jms_agent_sessions"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolResult_jms_agent_sessions"
+                }
+              }
+            },
+            "description": "调用完成（is_error 说明结果；拒绝、失败与入参不合形状也是 200，与 stdio 应答逐字相同）"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "请求本身坏了（body 不是 JSON 对象 / 读不出 / 太大）"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "没有这个工具"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "服务端没能把调用送到工具（会话/传输层故障）"
+          }
+        },
+        "summary": "调用工具 jms_agent_sessions"
+      }
+    },
     "/api/v1/tools/jms_asset_audit/invoke": {
       "post": {
         "description": "[risk: read] One-call view of a machine: its platform, protocols, accounts, asset tree position, labels, who may log into it and with which accounts, plus the verdict on what is broken. Use it instead of jms_asset_get + jms_accounts_list + jms_permissions_list when the question is 'is this machine properly set up and who can reach it' -- this is one call and it says which of the three silent failures (no protocol, no account, a permission that grants no account) applies. Read-only.",
@@ -18504,7 +19244,7 @@
     },
     "/api/v1/tools/jms_file_transfers/invoke": {
       "post": {
-        "description": "[risk: read] Query the file transfer trail: who uploaded or downloaded which file onto or off which machine, when, and whether it succeeded. Use it when the question is 'what files went onto this box' -- jms_asset_evidence covers what was TYPED, this covers what was MOVED. The bastion records every transfer the execution plane's jmsx_put_file / jmsx_get_file / jmsx_relay made, so this is the record of those too.",
+        "description": "[risk: read] Query the file transfer trail: who uploaded or downloaded which file onto or off which machine, when, and whether it succeeded. Use it when the question is 'what files went onto this box' -- jms_asset_evidence covers what was TYPED, this covers what was MOVED. The bastion records every transfer the execution plane's jmsx_put_file / jmsx_get_file / jmsx_relay made, so this is the record of those too. On JumpServer 5.3.0+, category=agent|user|unknown filters by source (agent-executed sessions vs human operations vs unknown).",
         "operationId": "invoke_jms_file_transfers",
         "requestBody": {
           "content": {
@@ -20805,7 +21545,7 @@
     },
     "/api/v1/tools/jms_session_replay/invoke": {
       "post": {
-        "description": "[risk: read] Fetch a recorded session: its metadata plus the terminal text extracted from the asciinema recording. The raw download is a tar of a .cast.gz (asciinema JSONL, where each row is [time, \"o\", \"data\"]) and a .json sidecar. Prefer jms_session_transcript for command-level detail; use this when you need the raw terminal rendering or the record is not in the command log.",
+        "description": "[risk: read] Fetch a recorded session: its metadata plus the terminal text extracted from the asciinema recording. Supports the legacy .cast.gz archive and JumpServer 5.x V5 part archives (.replay.json + .N.part.cast.gz segments, concatenated in order); an MP4 video recording (RDP/VNC) is reported as non-text. Prefer jms_session_transcript for command-level detail; use this when you need the raw terminal rendering or the record is not in the command log.",
         "operationId": "invoke_jms_session_replay",
         "requestBody": {
           "content": {
@@ -20982,7 +21722,7 @@
     },
     "/api/v1/tools/jms_sessions_list/invoke": {
       "post": {
-        "description": "[risk: read] List recent terminal sessions with user, asset, protocol, dates and whether a replay exists. Use it to find a session id for jms_session_transcript; jms_sessions_live is the other end of it (who is connected right now).",
+        "description": "[risk: read] List recent terminal sessions with user, asset, protocol, dates and whether a replay exists. Use it to find a session id for jms_session_transcript; jms_sessions_live is the other end of it (who is connected right now). On JumpServer 5.3.0+, category=agent|user separates agent-run sessions (login_from=AG) from human ones (agent-initiated human terminals are AH and count as user).",
         "operationId": "invoke_jms_sessions_list",
         "requestBody": {
           "content": {

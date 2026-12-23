@@ -12,13 +12,50 @@ JumpServer **v5.0** 堡垒机的精简 MCP（Model Context Protocol）工具集�
 `/api/swagger.json` **动态生成工具**，v5.0 的 OpenAPI 有 **544 个端点**，也就是 544 个 MCP 工具。工具数量到这个
 量级，agent 的工具选择会明显失准，每轮对话还要为工具定义付出大量上下文。另外该仓库**没有 LICENSE 文件**。
 
-本仓暴露 **97 个**经过挑选的工具：只读/审计、批量作业、以及一批带 confirm 闸门的写操作
+本仓暴露 **100 个**经过挑选的工具：只读/审计、批量作业、以及一批带 confirm 闸门的写操作
 （**准确**的清单与每个工具的风险见 `jumpserver-mgmt tools`）。
 
 工具的返回契约由 `idl/`（摊平布局）定义（入口 `jmsms.thrift` include 各域文件；
 诊断报告 / 列表元信息 / 工具声明 / 失败），生成物在 `biz/model/jmsms/`；工具的风险与确认要求集中在
 `internal/service/policy/policy.go`，门禁在底座仓（kit）的 `pkg/reg/` —— 那是**唯一**的注册入口，
 所以「写操作必须 confirm」是结构性的，不是每个处理器自觉遵守的约定。
+
+## JumpServer 5.3.0 与 v4/v5 各版本（2026-12）
+
+⚠️ **版本差异不是「只有委派一项」了**。完整矩阵与对照来源见
+[`skills/jumpserver-ops/references/version-compat.md`](../skills/jumpserver-ops/references/version-compat.md)。
+
+**怎么判断版本**：先免认证 `GET /api/v1/settings/public/open/` 读 `INTERFACE.version`
+（实测：v5 `v5.2.1-ce`、v4 `v4.10.19-ce`），解析成代次 + 精确 release；拿不到才回退到
+「`chat-ai/runtime-store/` vs 必缺路径」的双探测（只得出代次）。`JUMPSERVER_VERSION` 可填
+`auto` / `v4` / `v5` / 精确 release（`v5.3.0`、`v5.2.1-ce`）。`jms_status` 会报
+`version` / `release` / `edition`，两个 `--doctor` 的 `version` 行会报精确版本并提示配置不一致。
+
+**5.3.0 新增的端点（只在 5.3+）**：
+
+| 端点 | 工具 / 用途 |
+|---|---|
+| `/terminal/agent/audit/sessions/` | `jms_agent_sessions`（权限 `terminal.view_agentsession`） |
+| `/terminal/agent/audit/actions/` | `jms_agent_actions`（权限 `terminal.view_agentaction`，与 session 独立） |
+| `/authentication/user-agent-clients/` | `jms_agent_clients_list`（个人视图：调用者自己授权的 MCP 客户端） |
+| `/authentication/security-overview/` | 个人安全凭据概览（未包成工具） |
+| `/audits/user-credentials/` | 用户凭据总览（未包成工具，导出面不适合 MCP） |
+| `/settings/setting/search/` | 系统设置搜索的定义目录（未包成工具） |
+
+**5.3.0 对既有端点/行为的影响**：
+
+- `/terminal/sessions/?category=agent|user` 与 `/audits/ftp-logs/?category=agent|user|unknown`；
+  `login_from` 新增 `AG`（Agent）与 `AH`（Agent initiated，算 user）。
+- Agent 审计端点每页最多 100 行（`page_max_limit=100`）；共享分页 walker 已修复夹断页大小的
+  误判，读全量后再本地过滤。
+- 录像改 **V5 独立归档**：KoKo 写 `<id>.replay.json` + `<id>.0.part.cast.gz`（asciicast）
+  或 `.0.part.mp4`；`jms_session_replay` 兼容旧 `.cast.gz`，支持 V5 分段拼接，MP4 明确报非文本。
+- 5.3 的 Agent / MCP 自身走 KoKo `/koko/mcp`（OAuth），Core 提供 `/terminal/agent/*` 组件与审计
+  路由；v4.10.x 旧的 `/api/v1/resources/` 聚合 MCP 网关在 v5 已移除。
+
+**工具门控**：`pkg/jmsapi` 的能力清单（`CapDelegation` v5、`CapAgentAudit` / `CapAgentClients` /
+`CapLogCategory` v5.3+）是三态的；5.3 工具在旧版本上先问能力再返回共享拒绝句，不静默 404。
+5.2.1 上调用 `jms_agent_sessions` 会得到「这个部署没有 Agent / MCP audit API…… 升级到 5.3.0」。
 
 ## 目录结构
 

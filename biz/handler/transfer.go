@@ -51,17 +51,27 @@ func RegisterTransferTools(r *reg.Registry, c *repository.Client) {
 		UserName  string `json:"user,omitempty" jsonschema:"only transfers by this JumpServer user"`
 		Direction string `json:"direction,omitempty" jsonschema:"upload / download / mkdir / rmdir / delete / rename / rename_dir / symlink"`
 		Since     string `json:"since,omitempty" jsonschema:"only transfers at or after this date, e.g. 2026/10/20"`
+		Category  string `json:"category,omitempty" jsonschema:"filter by source: agent, user, or unknown (JumpServer 5.3.0+)"`
 		Limit     int    `json:"limit,omitempty" jsonschema:"max rows (default 30)"`
 	}
 	reg.Add(r, &mcp.Tool{
 		Name:         "jms_file_transfers",
-		Description:  "Query the file transfer trail: who uploaded or downloaded which file onto or off which machine, when, and whether it succeeded. Use it when the question is 'what files went onto this box' -- jms_asset_evidence covers what was TYPED, this covers what was MOVED. The bastion records every transfer the execution plane's jmsx_put_file / jmsx_get_file / jmsx_relay made, so this is the record of those too.",
+		Description:  "Query the file transfer trail: who uploaded or downloaded which file onto or off which machine, when, and whether it succeeded. Use it when the question is 'what files went onto this box' -- jms_asset_evidence covers what was TYPED, this covers what was MOVED. The bastion records every transfer the execution plane's jmsx_put_file / jmsx_get_file / jmsx_relay made, so this is the record of those too. On JumpServer 5.3.0+, category=agent|user|unknown filters by source (agent-executed sessions vs human operations vs unknown).",
 		OutputSchema: render.Schema[render.ListOf[jmsms.FileTransferRecord]](),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, args fileTransfersArgs) (*mcp.CallToolResult, any, error) {
 		direction := strings.ToLower(strings.TrimSpace(args.Direction))
 		if direction != "" && !transferDirections[direction] {
 			return render.Failf("direction must be one of %s, got %q",
 				strings.Join(transferDirectionNames, "/"), args.Direction)
+		}
+		category := strings.ToLower(strings.TrimSpace(args.Category))
+		if category != "" && category != "agent" && category != "user" && category != "unknown" {
+			return render.Failf("category must be one of agent/user/unknown, got %q", args.Category)
+		}
+		if category != "" {
+			if err := requireCapability(ctx, c, jmsapi.CapLogCategory); err != nil {
+				return render.Failf("%v", err)
+			}
 		}
 
 		// ⚠️ EVERY filter is applied HERE, not on the server.
@@ -93,6 +103,14 @@ func RegisterTransferTools(r *reg.Registry, c *repository.Client) {
 		// the WINDOW: when only the newest N rows are read, the server has
 		// to hand over the NEWEST ones.
 		q := url.Values{"order": {"-date_start"}}
+		if category != "" {
+			// A 5.3.0 filter: it is sent only after the capability gate above
+			// confirmed the deployment has it. The local filters below still
+			// apply (asset/user/direction/since); the category is the one
+			// filter the rows cannot be checked for locally (FTP log rows do
+			// not carry the source session's login_from).
+			q.Set("category", category)
+		}
 		rows, serverTotal, err := c.ListCounted(ctx, jmsapi.ResFTPLogs, q)
 		if err != nil {
 			return render.Err(err)

@@ -22,13 +22,28 @@ func RegisterAuditTools(r *reg.Registry, c *repository.Client) {
 		Asset     string `json:"asset,omitempty" jsonschema:"only sessions of this asset (address/name/uuid)"`
 		UserName  string `json:"user,omitempty" jsonschema:"only sessions of this JumpServer user"`
 		SearchRef string `json:"search,omitempty" jsonschema:"substring match on asset address or username"`
+		Category  string `json:"category,omitempty" jsonschema:"filter by operation type: agent or user (JumpServer 5.3.0+)"`
 	}
 	reg.Add(r, &mcp.Tool{
 		Name:         "jms_sessions_list",
-		Description:  "List recent terminal sessions with user, asset, protocol, dates and whether a replay exists. Use it to find a session id for jms_session_transcript; jms_sessions_live is the other end of it (who is connected right now).",
+		Description:  "List recent terminal sessions with user, asset, protocol, dates and whether a replay exists. Use it to find a session id for jms_session_transcript; jms_sessions_live is the other end of it (who is connected right now). On JumpServer 5.3.0+, category=agent|user separates agent-run sessions (login_from=AG) from human ones (agent-initiated human terminals are AH and count as user).",
 		OutputSchema: render.Schema[render.ListOf[jmsms.SessionSummary]](),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, args sessionsArgs) (*mcp.CallToolResult, any, error) {
-		rows, err := c.List(ctx, jmsapi.ResSessions)
+		category := strings.ToLower(strings.TrimSpace(args.Category))
+		if category != "" && category != "agent" && category != "user" {
+			return render.Failf("category must be agent or user, got %q", args.Category)
+		}
+		q := url.Values{}
+		if category != "" {
+			// The filter is a 5.3.0 addition; sending it to an older deployment
+			// would be silently ignored by django-filter (or rejected), so the
+			// capability gate answers first.
+			if err := requireCapability(ctx, c, jmsapi.CapLogCategory); err != nil {
+				return render.Failf("%v", err)
+			}
+			q.Set("category", category)
+		}
+		rows, err := c.ListQuery(ctx, jmsapi.ResSessions, q)
 		if err != nil {
 			return render.Err(err)
 		}
@@ -53,6 +68,15 @@ func RegisterAuditTools(r *reg.Registry, c *repository.Client) {
 				}
 				if args.UserName != "" && !repository.UserMatches(jmsapi.Str(s["user"]), args.UserName) {
 					return false
+				}
+				if category != "" {
+					agent := sessionIsAgent(s)
+					if category == "agent" && !agent {
+						return false
+					}
+					if category == "user" && agent {
+						return false
+					}
 				}
 				if args.SearchRef != "" {
 					q := strings.ToLower(args.SearchRef)
@@ -237,4 +261,18 @@ func RegisterAuditTools(r *reg.Registry, c *repository.Client) {
 		}
 		return render.Text(res)
 	})
+}
+
+// sessionIsAgent reports whether a session row was executed by an Agent / MCP
+// client (login_from=AG). Agent-initiated HUMAN terminals are login_from=AH and
+// count as user operations (JumpServer 5.3's category=user filter excludes
+// only AG).
+func sessionIsAgent(s map[string]any) bool {
+	for _, v := range []string{jmsapi.Label(s, "login_from"), jmsapi.Display(s, "login_from")} {
+		switch strings.ToLower(strings.TrimSpace(v)) {
+		case "ag", "agent":
+			return true
+		}
+	}
+	return false
 }

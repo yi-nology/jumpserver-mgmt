@@ -6,7 +6,7 @@
 
 | 连接器（建议名） | 用途 | 工具数 | Octop 里的工具名前缀 |
 |---|---|---|---|
-| `jumpserver` | **管理面**：资产、账号、权限、用户、资产树、命令过滤、审计 | 97 | `jumpserver_`（例 `jumpserver_jms_assets_list`） |
+| `jumpserver` | **管理面**：资产、账号、权限、用户、资产树、命令过滤、审计、Agent-MCP 审计 | 100 | `jumpserver_`（例 `jumpserver_jms_assets_list`） |
 | `jms-exec` | **执行面**：在受管机器上跑命令、传文件、长任务 | 19（无 REST 凭据 18） | `jms-exec_`（例 `jms-exec_jmsx_exec`） |
 
 两个连接器**不随专家包安装**，要用户在 Octop「连接器 → 自定义连接器」里自己加

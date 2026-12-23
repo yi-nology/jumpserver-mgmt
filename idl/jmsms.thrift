@@ -33,6 +33,7 @@
  *   security.thrift   登录 ACL、脱敏、剪贴板 ACL
  *   cmdfilter.thrift  命令过滤
  *   status.thrift     状态与诊断
+ *   agent.thrift      Agent / MCP 审计与个人客户端（5.3.0+）
  *
  * 本文件是入口：只 include 上面那些文件，本身不再定义类型。
  *
@@ -58,6 +59,7 @@ include "rbac.thrift"
 include "security.thrift"
 include "cmdfilter.thrift"
 include "status.thrift"
+include "agent.thrift"
 
 /**
  * 资产摘要：资产类工具共用的那一份「这台机器是什么」。

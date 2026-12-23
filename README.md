@@ -6,13 +6,14 @@
 同一个工具目录、两个面：**MCP**（stdio / streamable HTTP）与 **REST**
 （脚本、人、非 MCP 的调用方直接调）。
 
-> 📖 **同时支持 JumpServer v4 与 v5。** 协议层是同一套（端点表、认证头、连接令牌体、响应形状
-> 逐条对着上游 v4.10.20-lts 源码核过）。v4 没有 Chat AI 委派方案 ⇒ v4 上的会话只能以 API
-> 凭据的身份跑（= 管理员面），`--doctor` 会说明白。
+> 📖 **同时支持 JumpServer v4 / v5（含 5.3.0）。** 协议层是同一套核心端点（认证头、连接令牌体、响应形状
+> 对着上游源码与真机核过）；差异按**精确 release + 能力清单**区分：v4 没有 Chat AI 委派
+> （`--doctor` / `jms_status` 会说明白），5.3.0 才有的 Agent / MCP 审计与日志分类工具在旧版
+> 上按能力拒绝（不静默 404）。详见 [`skills/jumpserver-ops/references/version-compat.md`](skills/jumpserver-ops/references/version-compat.md)。
 
 | 仓库 | 是什么 | 工具数 |
 |---|---|---|
-| **`yi-nology/jumpserver-mgmt`**（本仓） | **管理面**：资产 / 账号 / 授权 / 连通性 / 命令过滤 / 标签 / 审计 / 登录策略 | 97 |
+| **`yi-nology/jumpserver-mgmt`**（本仓） | **管理面**：资产 / 账号 / 授权 / 连通性 / 命令过滤 / 标签 / 审计 / Agent-MCP 审计 / 登录策略 | 100 |
 | [`yi-nology/jumpserver-exec`](https://github.com/yi-nology/jumpserver-exec) | **执行面**：经堡垒机 koko(2222) 在受管机器上跑命令、传文件 | 19 |
 | [`yi-nology/jumpserver-kit`](https://github.com/yi-nology/jumpserver-kit) | 共用底座：协议层 / 门禁 / 输出契约 / 留痕 / 脱敏（**是库，不是服务**） | — |
 
@@ -123,7 +124,7 @@ jumpserver-mgmt --doctor   # 接线 + 堡垒机配置体检
 
 它回答的是「**这个堡垒机现在是什么样子、谁能干什么**」。
 
-契约按域拆成 17 份 thrift（`idl/`，摊平布局），每个域一个文件：
+契约按域拆成 18 份 thrift（`idl/`，摊平布局），每个域一个文件：
 
 | 域 | 管什么 |
 |---|---|
@@ -135,17 +136,18 @@ jumpserver-mgmt --doctor   # 接线 + 堡垒机配置体检
 | `records` / `audit` | 会话、命令、登录、操作日志的检索 |
 | `evidence` / `gather` | 取证时间线、证据收集 |
 | `network` / `status` | 网络拓扑、连通性、运行状态 |
+| `agent` | JumpServer 5.3.0+ Agent / MCP 会话与操作审计、个人客户端 |
 | `delegation` / `touch` | 委派凭据、接触面 |
 
 完整工具清单见 [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md) §6。
 
 ### 3.1 工具数与凭据无关（执行面才有关）
 
-管理面**始终注册全部 97 个工具**，有没有凭据都一样 —— 注册看的是工具目录，
+管理面**始终注册全部 100 个工具**，有没有凭据都一样 —— 注册看的是工具目录，
 不看你配没配 `JUMPSERVER_TOKEN`。**没有凭据时，调用会在进门那一刻失败**
 （报「没配 URL / 没配 token」），而不是那个工具从清单里消失。
 
-⇒ 所以 `jumpserver-mgmt tools` 列出的数目**永远是 97**；它不变少，
+⇒ 所以 `jumpserver-mgmt tools` 列出的数目**永远是 100**；它不变少，
 少的是「能用」的那部分。
 
 ⚠️ **执行面不一样**：它有一个工具（`jmsx_inventory`，查资产清单）需要 REST
@@ -185,6 +187,8 @@ client ⇒ 没有 `JUMPSERVER_TOKEN` 时它**不注册** ⇒ 执行面是 18 而
   **但作业实际跑了什么命令、谁跑的、哪台失败**用 `jms_job_audit`。
 - **命令以资产账号身份执行**，JumpServer 不提权；要 root 自己加 `sudo -n`。
 - **v4 没有委派凭据方案**，会话只能以 API 凭据身份跑（= 管理员面）。
+- **5.3.0 才有的工具/过滤**（`jms_agent_sessions` / `jms_agent_actions` / `jms_agent_clients_list`、
+  `category` 过滤）在旧版本上先问能力再拒绝 —— 5.2.1 上会明说「这个部署没有……需要 5.3.0」。
 
 ---
 
@@ -199,7 +203,7 @@ client ⇒ 没有 `JUMPSERVER_TOKEN` 时它**不注册** ⇒ 执行面是 18 而
 │   ├── doctor/                 ← 自检：接线与堡垒机配置
 │   └── tools/                  ← 工具目录：名字、风险、确认要求；`tools openapi` 生成 HTTP 契约
 ├── biz/                        ← 业务
-│   ├── handler/                ← 97 个工具的实现（一个域一个文件）
+│   ├── handler/                ← 100 个工具的实现（一个域一个文件）
 │   ├── model/jmsms/            ← 输出契约的生成物（thriftgo，产物入库）
 │   └── router/                 ← 装配：哪个域注册哪些工具
 ├── internal/                   ← 模块私有

@@ -7,6 +7,7 @@ package repository
 
 import (
 	"archive/tar"
+	"bufio"
 	"compress/gzip"
 	"context"
 	"encoding/json"
@@ -81,12 +82,32 @@ func (c *Client) DownloadReplayText(ctx context.Context, sessionID string) (stri
 	return castTextFromFile(tmp)
 }
 
-// castTextFromFile walks a replay tar already on disk and returns the text
-// of its .cast.gz member. The tar itself is streamed from the file; the
-// cast member is decompressed streaming and read whole only at the text
-// conversion, where the input is JSON lines a fraction of the archive size.
+// castTextFromFile walks a replay tar already on disk and returns the
+// terminal text of its asciinema recording(s).
+//
+// Two archive layouts are handled:
+//
+//   - legacy (Core v2/v3/v4 uploads): one <session>.cast.gz asciinema member
+//     plus a metadata json sidecar;
+//   - JumpServer 5.x V5 recordings (KoKo pkg/replay manifest): a
+//     <session>.replay.json manifest listing one or more
+//     <session>.N.part.cast.gz segments (type "asciicast"). The segments are
+//     concatenated in tar order; each is gzip-compressed (detected by magic,
+//     not just the name) and may repeat the asciinema header line, which
+//     AsciinemaToText skips.
+//
+// A manifest whose type is "mp4" (RDP / VNC / desktop recordings) carries no
+// terminal text; it is reported as such instead of "no .cast.gz member", so
+// the caller knows the recording exists and is a video.
+//
+// The tar itself is streamed from the file; a cast member is decompressed and
+// read whole only at the text conversion, where the input is JSON lines a
+// fraction of the archive size.
 func castTextFromFile(f *os.File) (string, error) {
 	tr := tar.NewReader(f)
+	var b strings.Builder
+	foundCast := false
+	manifestType := ""
 	for {
 		hdr, err := tr.Next()
 		if err == io.EOF {
@@ -95,21 +116,61 @@ func castTextFromFile(f *os.File) (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("read replay tar: %w", err)
 		}
-		if !strings.HasSuffix(hdr.Name, ".cast.gz") {
+		lower := strings.ToLower(hdr.Name)
+		if strings.HasSuffix(lower, ".replay.json") {
+			raw, err := io.ReadAll(io.LimitReader(tr, 1<<20))
+			if err == nil {
+				var m struct {
+					Type string `json:"type"`
+				}
+				if json.Unmarshal(raw, &m) == nil && m.Type != "" {
+					manifestType = strings.ToLower(m.Type)
+				}
+			}
 			continue
 		}
-		zr, err := gzip.NewReader(tr)
+		if !strings.HasSuffix(lower, ".cast") && !strings.HasSuffix(lower, ".cast.gz") {
+			continue
+		}
+		foundCast = true
+		raw, err := readCastMember(tr)
 		if err != nil {
-			return "", fmt.Errorf("gunzip cast: %w", err)
+			return "", fmt.Errorf("read cast member %s: %w", hdr.Name, err)
+		}
+		b.WriteString(AsciinemaToText(raw))
+	}
+	if foundCast {
+		return b.String(), nil
+	}
+	if manifestType == "mp4" {
+		return "", fmt.Errorf("recording is an MP4 video archive; terminal text is only available for asciicast recordings (open the video in JumpServer)")
+	}
+	return "", fmt.Errorf("no .cast.gz/.cast member in the replay archive")
+}
+
+// readCastMember decompresses one asciinema cast member when it starts with
+// the gzip magic (the V5 part format is .part.cast.gz). Plain .cast members
+// are returned as-is. Detection is by magic so a misnamed member still works.
+func readCastMember(r io.Reader) ([]byte, error) {
+	br := bufio.NewReader(r)
+	magic, _ := br.Peek(2)
+	if len(magic) == 2 && magic[0] == 0x1f && magic[1] == 0x8b {
+		zr, err := gzip.NewReader(br)
+		if err != nil {
+			return nil, fmt.Errorf("gunzip cast: %w", err)
 		}
 		raw, err := io.ReadAll(zr)
 		_ = zr.Close()
 		if err != nil {
-			return "", fmt.Errorf("read cast body: %w", err)
+			return nil, fmt.Errorf("read cast body: %w", err)
 		}
-		return AsciinemaToText(raw), nil
+		return raw, nil
 	}
-	return "", fmt.Errorf("no .cast.gz member in the replay archive")
+	raw, err := io.ReadAll(br)
+	if err != nil {
+		return nil, err
+	}
+	return raw, nil
 }
 
 func AsciinemaToText(raw []byte) string {

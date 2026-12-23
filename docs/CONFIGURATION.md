@@ -16,7 +16,7 @@
 ```
        ┌──────────────────┐         ┌──────────────────┐
        │  jumpserver-mgmt  │  REST   │  JumpServer 部署  │
-       │  (本服务, 97 工具)├────────►│                  │
+       │  (本服务, 100 工具)├────────►│                  │
        └──────────────────┘         └────────┬─────────┘
                                              │ koko :2222
        ┌──────────────────┐         ┌────────┴─────────┐
@@ -141,7 +141,7 @@ jumpserver-mgmt --doctor    # 管理面接线 + 堡垒机配置体检
 | `JUMPSERVER_USERNAME` | **二选一** | 无 | 另一种凭据：**用账号密码登录**，堡垒机换成 Bearer token（`POST /api/v1/authentication/auth/`）。给拿不到 PrivateToken 的部署用。v4/v5 都有这个端点 |
 | `JUMPSERVER_PASSWORD` | 跟 `JUMPSERVER_USERNAME` 配 | 无 | 上面那个登录的密码。⚠️ **优先读文件**（`~/.config/jumpserver-mgmt/password`，0600），环境变量是退路 —— 长跑进程的环境在 Linux 上是 `/proc` 里谁都能读的 |
 | `JUMPSERVER_OTP` | 否 | 无 | base32 的 TOTP 密钥。**只在堡垒机要求二次验证时用得上**：没有它，登录会明说「部署要二次因子、没配 TOTP」而不是给一个看不懂的错 |
-| `JUMPSERVER_VERSION` | 否 | `auto` | 堡垒机是 **v4** 还是 **v5**：`v4` / `v5` / `auto`（探测）。⚠️ 它只决定**一件事**：v4 **没有** Chat AI 委派方案 ⇒ 会话只能以 API 凭据的身份跑（= 管理员面）。其余（端点表、认证头、连接令牌体、响应形状）两版一致。详见 §3.5 |
+| `JUMPSERVER_VERSION` | 否 | `auto` | 堡垒机版本：`auto`（探测）、代次 `v4` / `v5`，或**精确 release**（如 `v5.3.0`、`v5.2.1-ce`、`v4.10.19-ce`）。它只作为能力清单的输入（代码问能力，不问版本）：v4 没有委派；5.3.0 才有 Agent / MCP 审计与 category 过滤。详见 §3.5 |
 | `JMS_READ_ONLY` | 否 | `false` | **只读模式**：所有写工具在执行前被拒（结构性拒绝，不是约定）。管理面拒掉 29 个写工具。用来「让 agent 只看不动」 |
 | `JMS_REQUESTS_PER_SECOND` | 否 | `20` | 客户端对堡垒机的请求速率上限（令牌桶）。堡垒机是单体，失控的 agent 不该拿它练手 |
 | `JMS_BURST` | 否 | `40` | 令牌桶的突发额度 |
@@ -242,50 +242,61 @@ POST /api/v1/authentication/auth/  {"username": "...", "password": "..."}
 
 见 §4。
 
-### 3.5 兼容 JumpServer v4
+### 3.5 兼容 JumpServer v4 / v5 各版本（含 5.3.0）
 
-本服务**同时支持 v4 与 v5**。这件事值得说清楚，因为「兼容」听起来像是要维护两套代码，
-而实际上不是 —— **协议层本来就是同一套**，只有一处真的不同。
+本服务**同时支持 v4 与 v5（5.0 – 5.3.0）**。核心端点表、认证头、连接令牌体、响应形状
+两版一致（对着上游 v4.10.20-lts 与 v5.3.0 源码核过，另有真机实测），但**不是「只有一处不同」**：
 
-#### 两版一致的部分
-
-| | v5 | v4 | 出处 |
+| 能力 | v4.10.x | v5.0 – 5.2.x | v5.3.0+ |
 |---|---|---|---|
-| API 前缀 | `/api/v1/` | `/api/v1/` | `apps/jumpserver/urls.py` |
-| 端点表（40+ 条） | ✅ | ✅ **逐条同路径** | 各 app 的 `api_urls.py` |
-| 认证头 | `Authorization: Token <key>` | **同一行** | v4 的 `PrivateTokenAuthentication` 就是 DRF 的 `TokenAuthentication` |
-| 连接令牌的 `account` | 账号 UUID | **账号 UUID 也行** | v4 的 `get_asset_accounts_by_alias`：见到 UUID 就按 id 查 |
-| 资产详情的 `accounts` | 有 | **有** | v4 的 `DetailMixin.accounts` |
-| 资产树的 `full_value` | 有 | **有** | v4 的 `Node.full_value` |
+| Chat AI 委派（`X-JMS-AI-Delegation`） | ❌ | ✅ | ✅ |
+| Agent / MCP 审计端点（`/terminal/agent/audit/*`） | ❌ | ❌ | ✅ |
+| 个人 MCP 客户端（`/authentication/user-agent-clients/`） | ❌ | ❌ | ✅ |
+| 会话 / FTP 日志 `category=agent\|user\|unknown` 过滤 | ❌ | ❌ | ✅ |
+| `login_from` = `AG`（Agent）/ `AH`（Agent initiated） | ❌ | ❌ | ✅ |
+| 旧 MCP 资源网关 `/api/v1/resources/` | ✅（受 `MCP_ENABLED` 控制） | ❌ 已移除 | ❌ 已移除 |
 
-⇒ **管理面 97 个工具在 v4 上都能用**，**不用改任何工具**。
+#### 精确版本怎么来
 
-#### 唯一真的不同：Chat AI 委派方案
+1. **正常路径**：免认证 `GET /api/v1/settings/public/open/` → `INTERFACE.version`。
+   2026-12-23 实测：v5 堡垒机 `v5.2.1-ce`、v4 堡垒机 `v4.10.19-ce`。
+   协议层解析成「代次 + 精确 release + edition」。
+2. **回退路径**（`CURRENT_VERSION` 为空 / 被反代藏了）：比较
+   `/api/v1/chat-ai/runtime-store/` 与必然缺失路径的应答 —— 相同 ⇒ v4，不同 ⇒ v5。
+   只得到代次，**得不到 minor release**（5.3 能力因此是 unknown）。
+3. **显式配置**：`JUMPSERVER_VERSION=v5.3.0`（精确 release，零请求）；
+   `v4` / `v5` 只给代次（5.3 能力 unknown）。非法值在启动时被拒（fail-closed）。
 
-**v4 根本没有 chat_ai 这个应用** ⇒ 后果是**会话的身份更宽**：
-委派凭据是「一次性、绑定、60 秒」的窄凭据；v4 上没有它，
-于是连接令牌只能用 API 凭据签 ⇒ **会话带的是那个凭据的权限**（本部署上是管理员），
-而不是 `ai` 账号那个更窄的面。⚠️ 这是**部署提供给什么**的问题，不是配置能解决的。
+#### 能力模型（代码问能力，不问版本）
 
-#### 怎么告诉程序这是 v4
+`jumpserver-kit/pkg/jmsapi/capability.go` 是唯一的差异清单：`CapDelegation`（v5，≥5.0.0）、
+`CapAgentAudit` / `CapAgentClients` / `CapLogCategory`（v5，≥5.3.0），各带代价与修复建议。
+能力是三态的（present / absent / unknown）：
 
-`JUMPSERVER_VERSION`：
-- `auto`（默认）—— 启动后第一次需要时**探测一次**：问**两条**路径，比它们的答案。
-  - 一条是 `/api/v1/chat-ai/runtime-store/`（**v5 注册了 chat-ai 前缀，v4 没有**）；
-  - 一条是 `/api/v1/zzz-jms-version-probe-404/`（**哪一版都没有**，名字故意取得不可猜）。
-  ⇒ **两条答案一样 ⇒ 那条路由不存在 ⇒ v4；答案不同 ⇒ 路由在 ⇒ v5。**
-  ⚠️ **为什么不直接看状态码** —— v4 的「没这条路由」处理器**是坏的**（它回 **500**），
-  所以 v4 上 `/api/v1/` 下**任何**不存在的路径**长得一模一样** ⇒
-  「路由不在」这件事**没法**从状态码读出来，只能**比**。
-  ⚠️ 探不到（堡垒机暂时不可达）时**不猜**：按「有这个能力」处理（保窄），
-  **30 秒内不再问，之后再问** —— 猜错了的代价是**宽**或**慢**，
-  这里选**窄**。
-- `v4` / `v5` —— 显式指定，**优先于探测**，而且**一次请求都不用发**。
+- 执行面委派凭据用 `MayPresent`（未知算有 —— 宁慢勿宽）；
+- 5.3 只读工具用 `Present`（未知先拒绝，不去打可能 404 的端点）。
 
-⚠️ **实测推翻了两条源码推断**（这正是「协议事实要实测，别抄」）：
-① v4 的列表端点也是**裸数组**；② `perm_account_invalid` 在 v4 上**不是**
-「账号字段不对」，而是**「没人被授权用这个资产」**—— 同一句话两个意思，极易误诊。
-⚠️ **v4 没有 PrivateToken 的 API 出口** ⇒ **v4 上只能用「账号密码换 Bearer」这一种凭据**。
+`jms_status` 报 `version` / `release` / `edition`；两个 `--doctor` 的 `version` 行显示精确版本，
+配置值与探测值不一致时报 WARN。
+
+#### 5.3.0 对齐了什么
+
+- 新工具 `jms_agent_sessions` / `jms_agent_actions` / `jms_agent_clients_list`（5.3+ 门控）；
+- `jms_sessions_list` / `jms_file_transfers` 的 `category` 参数（5.3+ 门控）；
+- `jms_session_replay` 支持 5.x **V5 录像归档**（`.replay.json` + `.part.cast.gz` 分段拼接；
+  MP4 视频明确报「非文本」）；
+- 共享分页 walker 修复「服务端夹断页大小（如 5.3 审计 100 行/页）被误判读完」。
+
+#### v4 的坑（真机实测）
+
+- v4 的「没这条路由」处理器会 500 ⇒ 版本探测只比两条路径，不读单个状态码。
+- v4 没有 PrivateToken 的 API 出口 ⇒ 可用「账号密码换 Bearer」登录凭据（两版都有）。
+- `perm_account_invalid` 在 v4 上也表示「没人被授权用这个资产」，不一定是账号字段错。
+- v4 超管靠 `system_roles` 里的 SystemAdmin（只设 `role` 仍 403）；koko 公钥在用户
+  `public_key`（v5 在独立 SSHKey 表）。
+
+完整矩阵、实测记录与 v4 搭建脚本见
+[`skills/jumpserver-ops/references/version-compat.md`](../skills/jumpserver-ops/references/version-compat.md)。
 
 ### 3.6 HTTP 面（REST + MCP over HTTP）
 
@@ -460,10 +471,13 @@ CLI 上看到的 `[OK]/[WARN]/[FAIL]` 就是每项 check 的 `status`。
     ├── 谁改了配置            → jms_operate_logs
     ├── 谁改了谁的密码        → jms_password_change_logs
     ├── 谁能登某资产          → jms_login_asset_check
+    ├── Agent/MCP 会话审计    → jms_agent_sessions（5.3.0+）
+    ├── Agent/MCP 操作审计    → jms_agent_actions（5.3.0+）
+    ├── 我授权的 MCP 客户端   → jms_agent_clients_list（5.3.0+，个人列表）
     └── 高危操作不留长期凭证  → jms_delegation_call
 ```
 
-⚠️ **一共 97 个工具**，上表是常用的一批。完整目录跑 `jumpserver-mgmt tools`
+⚠️ **一共 100 个工具**，上表是常用的一批。完整目录跑 `jumpserver-mgmt tools`
 （打印名字/风险/确认要求）。
 
 ### 6.2 不确定的时候
@@ -512,7 +526,7 @@ CLI 上看到的 `[OK]/[WARN]/[FAIL]` 就是每项 check 的 `status`。
 > ⚠️ 发布必须进**新的时间戳目录**。在某些受执行策略限制的环境里，原地覆盖二进制会被杀
 > （exit 137、无 stderr）。`publish-mcp.py` 已经这么做了，不要自己写 `cp` 覆盖。
 
-改完记得看工具数：管理面加一个工具应该 **N+1**（97 → 98）。没变说明注册表漏了。
+改完记得看工具数：管理面加一个工具应该 **N+1**（100 → 101）。没变说明注册表漏了。
 
 > 开发环境的完整流程、验证要求与常见坑见 [`DEVELOPMENT.md`](DEVELOPMENT.md)。
 

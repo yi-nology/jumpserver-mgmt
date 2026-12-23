@@ -53,4 +53,10 @@ struct BastionStatus {
   9: optional string error,
   /** 答复的说明（如：分布只覆盖前 N 行——大资产库上 total 走的是服务器自己的计数）。 */
   10: optional string note,
+  /** 堡垒机代次（v4 / v5）；探测不到就不填。 */
+  11: optional string version,
+  /** 精确发行版（如 v5.2.1-ce）；只有探测到具体版本时才填。 */
+  12: optional string release,
+  /** 版本后缀（ce / ee）。 */
+  13: optional string edition,
 }

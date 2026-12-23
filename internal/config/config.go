@@ -19,6 +19,7 @@ import (
 
 	"github.com/yi-nology/jumpserver-kit/pkg/audit"
 	"github.com/yi-nology/jumpserver-kit/pkg/confload"
+	"github.com/yi-nology/jumpserver-kit/pkg/jmsapi"
 )
 
 // Config is the effective configuration of the management-plane server.
@@ -58,15 +59,16 @@ type Config struct {
 	// for it.
 	OTP string `yaml:"otp" env:"JUMPSERVER_OTP"`
 
-	// Version says which JumpServer generation the deployment runs: "v4",
-	// "v5", or "auto" to detect it at the first call that needs the answer.
+	// Version says which JumpServer release the deployment runs: "auto"
+	// (probe it), a generation ("v4", "v5"), or an exact release such as
+	// "v5.3.0" (also accepts the deployment's spelling, e.g. "v5.2.1-ce").
 	//
-	// ⚠️ It decides ONE thing: whether the Chat AI delegation scheme
-	// exists. v4 has no such scheme, so on v4 the calls run as the API
-	// credential's owner rather than as a delegated user. Everything else
-	// — the endpoint table, the header, the connection-token body, the
-	// response shapes — is the same on both versions.
-	Version string `yaml:"version" env:"JUMPSERVER_VERSION" default:"auto" options:"v4,v5,auto"`
+	// ⚠️ It is validated by jmsapi.ValidateVersionSetting in Load rather
+	// than a fixed options list: the set of releases grows (5.3.0 added
+	// capabilities 5.2.1 lacks), and an exact release lets the operator
+	// answer the capability question without a probe. The CODE still asks
+	// capabilities, never this string.
+	Version string `yaml:"version" env:"JUMPSERVER_VERSION" default:"auto"`
 
 	// Timeout bounds a single API call. The bastion is a monolith and a
 	// connectivity check on 50 assets is slow, so this is generous on
@@ -172,6 +174,9 @@ func Load() (*Config, error) {
 	cfg.BaseURL = strings.TrimRight(strings.TrimSpace(cfg.BaseURL), "/")
 	cfg.Username = strings.TrimSpace(cfg.Username)
 	cfg.Version = strings.ToLower(strings.TrimSpace(cfg.Version))
+	if err := jmsapi.ValidateVersionSetting(cfg.Version); err != nil {
+		return nil, err
+	}
 	// ⚠️ The deployment's address is required, and it is required for the
 	// same reason the credential is: without it there is nothing to talk
 	// to. The message says what to set and what it looks like, because the

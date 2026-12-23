@@ -35,7 +35,7 @@ import (
 // quote. It is pinned ONCE — two count assertions used to carry two literals,
 // and a third copy in the comment above had already drifted to an older
 // release's number. A change here is a change to the contract with the agent.
-const wantTools = 97
+const wantTools = 100
 
 func newRegistry(t *testing.T) *reg.Registry {
 	t.Helper()
@@ -141,7 +141,7 @@ func TestEveryWriteToolCarriesItsConfirmationSentence(t *testing.T) {
 // The existing field-presence check above cannot see this: a struct field
 // tagged `json:"confirm,omitempty"` registers, passes every classification
 // check, and still keeps confirm out of the schema's required list — the
-// loophole jms_gather_run sat in (issue #14, the only one of 97 tools).
+// loophole jms_gather_run sat in (issue #14, the only one of the read/write sweep tools).
 // This walks the DERIVED schemas, so the json tag itself is under test.
 func TestNonConditionalWriteToolRequiresConfirmInSchema(t *testing.T) {
 	r := newRegistry(t)

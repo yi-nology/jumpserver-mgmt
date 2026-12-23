@@ -63,3 +63,32 @@ func TestTheAddressIsCheckedBeforeTheCredential(t *testing.T) {
 		t.Errorf("the error does not name the address first: %v", err)
 	}
 }
+
+// JUMPSERVER_VERSION accepts a bare generation, an exact release (including
+// the deployment's own spelling), or auto — and refuses anything else at
+// start-up. The exact release is what lets the capability table know a
+// deployment is 5.3.0 rather than just v5.
+func TestVersionSettingAcceptsExactReleases(t *testing.T) {
+	t.Setenv("JUMPSERVER_URL", "https://jumpserver.example.com")
+	t.Setenv("JUMPSERVER_TOKEN", "some-token")
+	for _, tc := range []struct{ in, want string }{
+		{"v5.3.0", "v5.3.0"},
+		{"V5.2.1-CE", "v5.2.1-ce"},
+		{"v4", "v4"},
+		{"auto", "auto"},
+	} {
+		t.Setenv("JUMPSERVER_VERSION", tc.in)
+		cfg, err := Load()
+		if err != nil {
+			t.Errorf("Load with JUMPSERVER_VERSION=%q: %v", tc.in, err)
+			continue
+		}
+		if cfg.Version != tc.want {
+			t.Errorf("Version = %q, want %q", cfg.Version, tc.want)
+		}
+	}
+	t.Setenv("JUMPSERVER_VERSION", "v3.0.0")
+	if _, err := Load(); err == nil {
+		t.Fatal("Load accepted JUMPSERVER_VERSION=v3.0.0")
+	}
+}

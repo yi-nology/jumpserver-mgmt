@@ -38,6 +38,22 @@ func RegisterStatusTools(r *reg.Registry, c *repository.Client) {
 			AssetByPlatform: map[string]int32{},
 		}
 
+		// The deployment's release, when it can be established. The status
+		// description has promised "version" since the beginning; now it says
+		// WHICH release (v5.2.1-ce vs v5.3.0) and which generation, so a
+		// caller can tell why a 5.3-only tool (jms_agent_sessions) is gated.
+		// It is the unauthenticated public settings probe and is cached.
+		profile := c.Profile(ctx)
+		if gen, ok := profile.Version(); ok {
+			out.Version = jms.Opt(gen.String())
+		}
+		if rel, ok := profile.Release(); ok {
+			out.Release = jms.Opt(rel.String())
+			if rel.Edition != "" {
+				out.Edition = jms.Opt(rel.Edition)
+			}
+		}
+
 		// Auth check and identity in one call: /users/profile/ answers with
 		// the CALLER. ⚠️ The first row of /users/users/ is NOT the caller —
 		// see identityOf for the measured failure (a non-admin caller was

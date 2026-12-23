@@ -75,7 +75,7 @@ python3 script/publish-mcp.py
    那是 AI 选工具的唯一依据；
 7. **同步改 `skills/`** —— 那里有道检查（文档提到的工具 vs 代码注册的工具），
    有差异就说明脱节了；
-8. **改工具数**（97 → 98）—— 被 `biz/router/policy_test.go` 钉住。
+8. **改工具数**（100 → 101）—— 被 `biz/router/policy_test.go` 钉住。
 
 ## 5. 验证要求（交付前必须过）
 
@@ -86,7 +86,7 @@ python3 script/publish-mcp.py
 | 格式化 | `gofmt -l .` 无输出 |
 | 静态检查 | `go vet ./...` 无错 |
 | 启动 | `./script/bootstrap.sh` 能起进程；`script/verify-mcp-launch.py` 报 `OK ... N tools` |
-| 工具数 | **97**（`biz/router/policy_test.go` 钉住这个数） |
+| 工具数 | **100**（`biz/router/policy_test.go` 钉住这个数） |
 | 目录一致 | 策略表与注册表必须一一对应（同上） |
 | 契约 | 契约类型必须真被产出（`biz/model/jmsms/contract_test.go`）；答案本身必须是契约类型 |
 | 分层 | 底座不得依赖任何服务；不得 import 执行面；IDL/包/模型三名对齐（`internal/arch/`） |
