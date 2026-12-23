@@ -2,6 +2,33 @@
 
 > 本文件由 `matrix-tools/scripts/gen_changelogs.py` 从 git 历史生成，按 tag 切段、取每段内的 conventional commit 渲染。
 
+## [Unreleased]
+
+### 变更
+
+- **`jms_status` 暴露能力三态**：`capabilities` 字段（`chat_ai_delegation` / `agent_mcp_audit` /
+  `agent_mcp_clients` / `agent_log_category` / `security_overview` / `user_credentials`）=
+  present / absent / unknown，旧版本与只知代次时可区分「不支持」与「没测出来」。
+- **新增 5.3 概览工具**（管理面 100 → 102）：`jms_security_overview`（个人安全凭据概览）、
+  `jms_user_credentials`（用户凭据总览，支持 `search` / `is_active` / `tokenless_only`；
+  缺字段的行不通过过滤器）。
+- **Agent 审计过滤增强**：`jms_agent_sessions` / `jms_agent_actions` 支持 `org_id` / `since`
+  （不可解析的日期直接拒绝）；资产已删除时按审计行标签回退匹配并在 note 说明。
+- **录像文本解析流式化**：`AsciinemaToText` 改 `bufio.Reader` 逐行解析，
+  benchmark 1.73ms → 1.35ms、内存 1.33MB → 1.19MB；新增边界单测。
+- **doctor 能力行**：`jms_doctor` 增加 `capabilities` 检查行（未知能力时 WARN 并建议固定
+  `JUMPSERVER_VERSION`）。
+- 底座抬到 jumpserver-kit v0.23.0。
+
+### 新增
+
+- `jms_security_overview` / `jms_user_credentials`（5.3.0+ 能力门控，非 5.3 返回共享拒绝句）。
+- 测试：能力三态、稀疏凭据行过滤、已删资产回退、org/since 过滤、流式录像边界。
+
+### 修复
+
+- `jms_user_credentials` 的 `is_active` / `tokenless_only` 过滤在字段缺失时明确排除行（不再误放行）。
+
 ## [v0.23.0] — 2026-12-23
 
 - **JumpServer 5.3.0 深度对齐**：
