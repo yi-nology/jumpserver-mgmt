@@ -6,6 +6,12 @@
 
 ### 变更
 
+### 新增
+
+### 修复
+
+## [0.24.0] - 2026-12-24
+### 变更
 - **`jms_status` 暴露能力三态**：`capabilities` 字段（`chat_ai_delegation` / `agent_mcp_audit` /
   `agent_mcp_clients` / `agent_log_category` / `security_overview` / `user_credentials`）=
   present / absent / unknown，旧版本与只知代次时可区分「不支持」与「没测出来」。
@@ -21,14 +27,11 @@
 - 底座抬到 jumpserver-kit v0.23.0。
 
 ### 新增
-
 - `jms_security_overview` / `jms_user_credentials`（5.3.0+ 能力门控，非 5.3 返回共享拒绝句）。
 - 测试：能力三态、稀疏凭据行过滤、已删资产回退、org/since 过滤、流式录像边界。
 
 ### 修复
-
 - `jms_user_credentials` 的 `is_active` / `tokenless_only` 过滤在字段缺失时明确排除行（不再误放行）。
-
 ## [v0.23.0] — 2026-12-23
 
 - **JumpServer 5.3.0 深度对齐**：
