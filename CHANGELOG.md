@@ -2,6 +2,25 @@
 
 > 本文件由 `matrix-tools/scripts/gen_changelogs.py` 从 git 历史生成，按 tag 切段、取每段内的 conventional commit 渲染。
 
+## [v0.23.0] — 2026-12-23
+
+- **JumpServer 5.3.0 深度对齐**：
+  - 新增 3 个 5.3+ 只读工具（工具数 97 → 100）：`jms_agent_sessions`、`jms_agent_actions`
+    （`/terminal/agent/audit/sessions|actions/`，权限独立 `terminal.view_agentsession` /
+    `terminal.view_agentaction`）、`jms_agent_clients_list`（`/authentication/user-agent-clients/`，
+    个人视图）；非 5.3 先问能力再返回共享拒绝句，不静默 404。
+  - `jms_sessions_list` / `jms_file_transfers` 增加 5.3+ `category=agent|user|unknown` 过滤
+    （能力门控；`login_from=AH` 算 user）；`jms_status` 增加 `version` / `release` /
+    `edition` 字段。
+  - `jms_session_replay` 支持 JumpServer 5.x V5 录像归档（`.replay.json` + `.N.part.cast.gz`
+    分段拼接，MP4 明确报非文本）。
+  - 精确版本探测（免认证 `settings/public/open/`，回退双探测）与按 release 的能力清单
+    （`CapAgentAudit` / `CapAgentClients` / `CapLogCategory` Since 5.3.0），同时修正
+    「v4/v5 仅委派一项差异」的过时结论（v4 的 `/api/v1/resources/` 网关、5.3 的 Agent/MCP 审计等）。
+  - 底座抬到 jumpserver-kit v0.21.0（分页 walker 支持服务端夹断页大小、精确 release API）。
+- 文档：`version-compat.md` 重写为版本矩阵、`JUMPSERVER-API-NOTES.md` / `CONFIGURATION.md` /
+  AGENTS / README / skills 同步 100 工具口径与 5.3 说明。
+
 ## [v0.14.12] — 2026-11-13
 
 - fix(policy): jms_gather_run 的 confirm 改必填（去掉 omitempty），SDK schema
