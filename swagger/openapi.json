@@ -3047,6 +3047,10 @@
         },
         "additionalProperties": false
       },
+      "ToolInput_jms_security_overview": {
+        "type": "object",
+        "additionalProperties": false
+      },
       "ToolInput_jms_security_review": {
         "type": "object",
         "properties": {
@@ -3230,6 +3234,31 @@
           "email",
           "confirm"
         ],
+        "additionalProperties": false
+      },
+      "ToolInput_jms_user_credentials": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "substring match on user name, username or id"
+          },
+          "is_active": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "only active (true) or inactive (false) users"
+          },
+          "tokenless_only": {
+            "type": "boolean",
+            "description": "only users with no private token (private_token=false)"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "max rows (default 30)"
+          }
+        },
         "additionalProperties": false
       },
       "ToolInput_jms_user_groups_list": {
@@ -13369,6 +13398,225 @@
         ],
         "additionalProperties": true
       },
+      "ToolOutput_jms_security_overview": {
+        "type": "object",
+        "properties": {
+          "generated_at": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "login_sessions": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "properties": {
+              "count": {
+                "type": [
+                  "null",
+                  "integer"
+                ],
+                "minimum": -2147483648,
+                "maximum": 2147483647
+              },
+              "current": {
+                "type": [
+                  "null",
+                  "integer"
+                ],
+                "minimum": -2147483648,
+                "maximum": 2147483647
+              },
+              "other": {
+                "type": [
+                  "null",
+                  "integer"
+                ],
+                "minimum": -2147483648,
+                "maximum": 2147483647
+              }
+            },
+            "additionalProperties": true
+          },
+          "asset_sessions": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "properties": {
+              "count": {
+                "type": [
+                  "null",
+                  "integer"
+                ],
+                "minimum": -2147483648,
+                "maximum": 2147483647
+              }
+            },
+            "additionalProperties": true
+          },
+          "access_keys": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "properties": {
+              "count": {
+                "type": [
+                  "null",
+                  "integer"
+                ],
+                "minimum": -2147483648,
+                "maximum": 2147483647
+              },
+              "unused_count": {
+                "type": [
+                  "null",
+                  "integer"
+                ],
+                "minimum": -2147483648,
+                "maximum": 2147483647
+              },
+              "unused_days": {
+                "type": [
+                  "null",
+                  "integer"
+                ],
+                "minimum": -2147483648,
+                "maximum": 2147483647
+              }
+            },
+            "additionalProperties": true
+          },
+          "temp_tokens": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "properties": {
+              "count": {
+                "type": [
+                  "null",
+                  "integer"
+                ],
+                "minimum": -2147483648,
+                "maximum": 2147483647
+              },
+              "next_expiry": {
+                "type": [
+                  "null",
+                  "string"
+                ]
+              },
+              "enabled": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              }
+            },
+            "additionalProperties": true
+          },
+          "connection_tokens": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "properties": {
+              "count": {
+                "type": [
+                  "null",
+                  "integer"
+                ],
+                "minimum": -2147483648,
+                "maximum": 2147483647
+              }
+            },
+            "additionalProperties": true
+          },
+          "ssh_keys": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "properties": {
+              "count": {
+                "type": [
+                  "null",
+                  "integer"
+                ],
+                "minimum": -2147483648,
+                "maximum": 2147483647
+              }
+            },
+            "additionalProperties": true
+          },
+          "passkeys": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "properties": {
+              "count": {
+                "type": [
+                  "null",
+                  "integer"
+                ],
+                "minimum": -2147483648,
+                "maximum": 2147483647
+              },
+              "enabled": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              }
+            },
+            "additionalProperties": true
+          },
+          "access_tokens": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "properties": {
+              "count": {
+                "type": [
+                  "null",
+                  "integer"
+                ],
+                "minimum": -2147483648,
+                "maximum": 2147483647
+              }
+            },
+            "additionalProperties": true
+          },
+          "mfa": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "properties": {
+              "enabled": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "configured": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              }
+            },
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      },
       "ToolOutput_jms_security_review": {
         "type": "object",
         "properties": {
@@ -14667,6 +14915,151 @@
         },
         "required": [
           "id"
+        ],
+        "additionalProperties": true
+      },
+      "ToolOutput_jms_user_credentials": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "total": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "username": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "is_active": {
+                  "type": [
+                    "null",
+                    "boolean"
+                  ]
+                },
+                "ssh_keys": {
+                  "type": [
+                    "null",
+                    "object"
+                  ],
+                  "properties": {
+                    "enabled": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ],
+                      "minimum": -2147483648,
+                      "maximum": 2147483647
+                    },
+                    "total": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ],
+                      "minimum": -2147483648,
+                      "maximum": 2147483647
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "access_keys": {
+                  "type": [
+                    "null",
+                    "object"
+                  ],
+                  "properties": {
+                    "enabled": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ],
+                      "minimum": -2147483648,
+                      "maximum": 2147483647
+                    },
+                    "total": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ],
+                      "minimum": -2147483648,
+                      "maximum": 2147483647
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "passkeys": {
+                  "type": [
+                    "null",
+                    "object"
+                  ],
+                  "properties": {
+                    "enabled": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ],
+                      "minimum": -2147483648,
+                      "maximum": 2147483647
+                    },
+                    "total": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ],
+                      "minimum": -2147483648,
+                      "maximum": 2147483647
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "private_token": {
+                  "type": [
+                    "null",
+                    "boolean"
+                  ]
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "total",
+          "truncated",
+          "items"
         ],
         "additionalProperties": true
       },
@@ -16245,6 +16638,21 @@
           }
         ]
       },
+      "ToolResult_jms_security_overview": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/InvokeResult"
+          },
+          {
+            "properties": {
+              "structured": {
+                "$ref": "#/components/schemas/ToolOutput_jms_security_overview"
+              }
+            },
+            "type": "object"
+          }
+        ]
+      },
       "ToolResult_jms_security_review": {
         "allOf": [
           {
@@ -16404,6 +16812,21 @@
             "properties": {
               "structured": {
                 "$ref": "#/components/schemas/ToolOutput_jms_user_create"
+              }
+            },
+            "type": "object"
+          }
+        ]
+      },
+      "ToolResult_jms_user_credentials": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/InvokeResult"
+          },
+          {
+            "properties": {
+              "structured": {
+                "$ref": "#/components/schemas/ToolOutput_jms_user_credentials"
               }
             },
             "type": "object"
@@ -21490,6 +21913,65 @@
         "summary": "调用工具 jms_roles_list"
       }
     },
+    "/api/v1/tools/jms_security_overview/invoke": {
+      "post": {
+        "description": "[risk: read] Personal security credential overview (JumpServer 5.3.0+): the caller's login/asset session counts, active access keys (including unused ones), temp tokens, connection tokens, SSH keys, passkeys, access tokens and MFA status. Caller-only metadata — it never returns another user's data or any secret value. Requires JumpServer 5.3.0+ (on older releases the capability gate refuses before calling the endpoint).",
+        "operationId": "invoke_jms_security_overview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolInput_jms_security_overview"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolResult_jms_security_overview"
+                }
+              }
+            },
+            "description": "调用完成（is_error 说明结果；拒绝、失败与入参不合形状也是 200，与 stdio 应答逐字相同）"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "请求本身坏了（body 不是 JSON 对象 / 读不出 / 太大）"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "没有这个工具"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "服务端没能把调用送到工具（会话/传输层故障）"
+          }
+        },
+        "summary": "调用工具 jms_security_overview"
+      }
+    },
     "/api/v1/tools/jms_security_review/invoke": {
       "post": {
         "description": "[risk: read] Security posture of the bastion in one call: who can reconfigure it (superusers), accounts that never logged in or never changed their password, repeated failed logins by source address, and the addresses the bastion has blocked. Use it as a periodic check, and after a failed login is reported. Read-only.",
@@ -22137,6 +22619,65 @@
           }
         },
         "summary": "调用工具 jms_user_create"
+      }
+    },
+    "/api/v1/tools/jms_user_credentials/invoke": {
+      "post": {
+        "description": "[risk: read] List users' credential overview (JumpServer 5.3.0+): enabled/total SSH keys, access keys and passkeys plus whether each user has a private token. Requires rbac.view_usercredential. Use it for credential hygiene (who lacks a token, who has stale keys); it returns counts only, never credential values. Requires JumpServer 5.3.0+ (older releases are refused by the capability gate).",
+        "operationId": "invoke_jms_user_credentials",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolInput_jms_user_credentials"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolResult_jms_user_credentials"
+                }
+              }
+            },
+            "description": "调用完成（is_error 说明结果；拒绝、失败与入参不合形状也是 200，与 stdio 应答逐字相同）"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "请求本身坏了（body 不是 JSON 对象 / 读不出 / 太大）"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "没有这个工具"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "服务端没能把调用送到工具（会话/传输层故障）"
+          }
+        },
+        "summary": "调用工具 jms_user_credentials"
       }
     },
     "/api/v1/tools/jms_user_groups_list/invoke": {

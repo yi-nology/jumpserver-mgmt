@@ -659,3 +659,623 @@ func (p *AgentClient) String() string {
 	}
 	return fmt.Sprintf("AgentClient(%+v)", *p)
 }
+
+type LoginSessionSummary struct {
+	Count   *int32 `thrift:"count,1,optional" json:"count,omitempty"`
+	Current *int32 `thrift:"current,2,optional" json:"current,omitempty"`
+	Other   *int32 `thrift:"other,3,optional" json:"other,omitempty"`
+}
+
+func NewLoginSessionSummary() *LoginSessionSummary {
+	return &LoginSessionSummary{}
+}
+
+func (p *LoginSessionSummary) InitDefault() {
+}
+
+var LoginSessionSummary_Count_DEFAULT int32
+
+func (p *LoginSessionSummary) GetCount() (v int32) {
+	if !p.IsSetCount() {
+		return LoginSessionSummary_Count_DEFAULT
+	}
+	return *p.Count
+}
+
+var LoginSessionSummary_Current_DEFAULT int32
+
+func (p *LoginSessionSummary) GetCurrent() (v int32) {
+	if !p.IsSetCurrent() {
+		return LoginSessionSummary_Current_DEFAULT
+	}
+	return *p.Current
+}
+
+var LoginSessionSummary_Other_DEFAULT int32
+
+func (p *LoginSessionSummary) GetOther() (v int32) {
+	if !p.IsSetOther() {
+		return LoginSessionSummary_Other_DEFAULT
+	}
+	return *p.Other
+}
+
+func (p *LoginSessionSummary) IsSetCount() bool {
+	return p.Count != nil
+}
+
+func (p *LoginSessionSummary) IsSetCurrent() bool {
+	return p.Current != nil
+}
+
+func (p *LoginSessionSummary) IsSetOther() bool {
+	return p.Other != nil
+}
+
+func (p *LoginSessionSummary) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("LoginSessionSummary(%+v)", *p)
+}
+
+type AccessKeySummary struct {
+	Count       *int32 `thrift:"count,1,optional" json:"count,omitempty"`
+	UnusedCount *int32 `thrift:"unused_count,2,optional" json:"unused_count,omitempty"`
+	UnusedDays  *int32 `thrift:"unused_days,3,optional" json:"unused_days,omitempty"`
+}
+
+func NewAccessKeySummary() *AccessKeySummary {
+	return &AccessKeySummary{}
+}
+
+func (p *AccessKeySummary) InitDefault() {
+}
+
+var AccessKeySummary_Count_DEFAULT int32
+
+func (p *AccessKeySummary) GetCount() (v int32) {
+	if !p.IsSetCount() {
+		return AccessKeySummary_Count_DEFAULT
+	}
+	return *p.Count
+}
+
+var AccessKeySummary_UnusedCount_DEFAULT int32
+
+func (p *AccessKeySummary) GetUnusedCount() (v int32) {
+	if !p.IsSetUnusedCount() {
+		return AccessKeySummary_UnusedCount_DEFAULT
+	}
+	return *p.UnusedCount
+}
+
+var AccessKeySummary_UnusedDays_DEFAULT int32
+
+func (p *AccessKeySummary) GetUnusedDays() (v int32) {
+	if !p.IsSetUnusedDays() {
+		return AccessKeySummary_UnusedDays_DEFAULT
+	}
+	return *p.UnusedDays
+}
+
+func (p *AccessKeySummary) IsSetCount() bool {
+	return p.Count != nil
+}
+
+func (p *AccessKeySummary) IsSetUnusedCount() bool {
+	return p.UnusedCount != nil
+}
+
+func (p *AccessKeySummary) IsSetUnusedDays() bool {
+	return p.UnusedDays != nil
+}
+
+func (p *AccessKeySummary) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("AccessKeySummary(%+v)", *p)
+}
+
+type TempTokenSummary struct {
+	Count      *int32  `thrift:"count,1,optional" json:"count,omitempty"`
+	NextExpiry *string `thrift:"next_expiry,2,optional" json:"next_expiry,omitempty"`
+	Enabled    *bool   `thrift:"enabled,3,optional" json:"enabled,omitempty"`
+}
+
+func NewTempTokenSummary() *TempTokenSummary {
+	return &TempTokenSummary{}
+}
+
+func (p *TempTokenSummary) InitDefault() {
+}
+
+var TempTokenSummary_Count_DEFAULT int32
+
+func (p *TempTokenSummary) GetCount() (v int32) {
+	if !p.IsSetCount() {
+		return TempTokenSummary_Count_DEFAULT
+	}
+	return *p.Count
+}
+
+var TempTokenSummary_NextExpiry_DEFAULT string
+
+func (p *TempTokenSummary) GetNextExpiry() (v string) {
+	if !p.IsSetNextExpiry() {
+		return TempTokenSummary_NextExpiry_DEFAULT
+	}
+	return *p.NextExpiry
+}
+
+var TempTokenSummary_Enabled_DEFAULT bool
+
+func (p *TempTokenSummary) GetEnabled() (v bool) {
+	if !p.IsSetEnabled() {
+		return TempTokenSummary_Enabled_DEFAULT
+	}
+	return *p.Enabled
+}
+
+func (p *TempTokenSummary) IsSetCount() bool {
+	return p.Count != nil
+}
+
+func (p *TempTokenSummary) IsSetNextExpiry() bool {
+	return p.NextExpiry != nil
+}
+
+func (p *TempTokenSummary) IsSetEnabled() bool {
+	return p.Enabled != nil
+}
+
+func (p *TempTokenSummary) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("TempTokenSummary(%+v)", *p)
+}
+
+type CountSummary struct {
+	Count *int32 `thrift:"count,1,optional" json:"count,omitempty"`
+}
+
+func NewCountSummary() *CountSummary {
+	return &CountSummary{}
+}
+
+func (p *CountSummary) InitDefault() {
+}
+
+var CountSummary_Count_DEFAULT int32
+
+func (p *CountSummary) GetCount() (v int32) {
+	if !p.IsSetCount() {
+		return CountSummary_Count_DEFAULT
+	}
+	return *p.Count
+}
+
+func (p *CountSummary) IsSetCount() bool {
+	return p.Count != nil
+}
+
+func (p *CountSummary) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("CountSummary(%+v)", *p)
+}
+
+type PasskeySummary struct {
+	Count   *int32 `thrift:"count,1,optional" json:"count,omitempty"`
+	Enabled *bool  `thrift:"enabled,2,optional" json:"enabled,omitempty"`
+}
+
+func NewPasskeySummary() *PasskeySummary {
+	return &PasskeySummary{}
+}
+
+func (p *PasskeySummary) InitDefault() {
+}
+
+var PasskeySummary_Count_DEFAULT int32
+
+func (p *PasskeySummary) GetCount() (v int32) {
+	if !p.IsSetCount() {
+		return PasskeySummary_Count_DEFAULT
+	}
+	return *p.Count
+}
+
+var PasskeySummary_Enabled_DEFAULT bool
+
+func (p *PasskeySummary) GetEnabled() (v bool) {
+	if !p.IsSetEnabled() {
+		return PasskeySummary_Enabled_DEFAULT
+	}
+	return *p.Enabled
+}
+
+func (p *PasskeySummary) IsSetCount() bool {
+	return p.Count != nil
+}
+
+func (p *PasskeySummary) IsSetEnabled() bool {
+	return p.Enabled != nil
+}
+
+func (p *PasskeySummary) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("PasskeySummary(%+v)", *p)
+}
+
+type MFASummary struct {
+	Enabled    *bool `thrift:"enabled,1,optional" json:"enabled,omitempty"`
+	Configured *bool `thrift:"configured,2,optional" json:"configured,omitempty"`
+}
+
+func NewMFASummary() *MFASummary {
+	return &MFASummary{}
+}
+
+func (p *MFASummary) InitDefault() {
+}
+
+var MFASummary_Enabled_DEFAULT bool
+
+func (p *MFASummary) GetEnabled() (v bool) {
+	if !p.IsSetEnabled() {
+		return MFASummary_Enabled_DEFAULT
+	}
+	return *p.Enabled
+}
+
+var MFASummary_Configured_DEFAULT bool
+
+func (p *MFASummary) GetConfigured() (v bool) {
+	if !p.IsSetConfigured() {
+		return MFASummary_Configured_DEFAULT
+	}
+	return *p.Configured
+}
+
+func (p *MFASummary) IsSetEnabled() bool {
+	return p.Enabled != nil
+}
+
+func (p *MFASummary) IsSetConfigured() bool {
+	return p.Configured != nil
+}
+
+func (p *MFASummary) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("MFASummary(%+v)", *p)
+}
+
+type SecurityOverview struct {
+	GeneratedAt      *string              `thrift:"generated_at,1,optional" json:"generated_at,omitempty"`
+	LoginSessions    *LoginSessionSummary `thrift:"login_sessions,2,optional" json:"login_sessions,omitempty"`
+	AssetSessions    *CountSummary        `thrift:"asset_sessions,3,optional" json:"asset_sessions,omitempty"`
+	AccessKeys       *AccessKeySummary    `thrift:"access_keys,4,optional" json:"access_keys,omitempty"`
+	TempTokens       *TempTokenSummary    `thrift:"temp_tokens,5,optional" json:"temp_tokens,omitempty"`
+	ConnectionTokens *CountSummary        `thrift:"connection_tokens,6,optional" json:"connection_tokens,omitempty"`
+	SSHKeys          *CountSummary        `thrift:"ssh_keys,7,optional" json:"ssh_keys,omitempty"`
+	Passkeys         *PasskeySummary      `thrift:"passkeys,8,optional" json:"passkeys,omitempty"`
+	AccessTokens     *CountSummary        `thrift:"access_tokens,9,optional" json:"access_tokens,omitempty"`
+	Mfa              *MFASummary          `thrift:"mfa,10,optional" json:"mfa,omitempty"`
+}
+
+func NewSecurityOverview() *SecurityOverview {
+	return &SecurityOverview{}
+}
+
+func (p *SecurityOverview) InitDefault() {
+}
+
+var SecurityOverview_GeneratedAt_DEFAULT string
+
+func (p *SecurityOverview) GetGeneratedAt() (v string) {
+	if !p.IsSetGeneratedAt() {
+		return SecurityOverview_GeneratedAt_DEFAULT
+	}
+	return *p.GeneratedAt
+}
+
+var SecurityOverview_LoginSessions_DEFAULT *LoginSessionSummary
+
+func (p *SecurityOverview) GetLoginSessions() (v *LoginSessionSummary) {
+	if !p.IsSetLoginSessions() {
+		return SecurityOverview_LoginSessions_DEFAULT
+	}
+	return p.LoginSessions
+}
+
+var SecurityOverview_AssetSessions_DEFAULT *CountSummary
+
+func (p *SecurityOverview) GetAssetSessions() (v *CountSummary) {
+	if !p.IsSetAssetSessions() {
+		return SecurityOverview_AssetSessions_DEFAULT
+	}
+	return p.AssetSessions
+}
+
+var SecurityOverview_AccessKeys_DEFAULT *AccessKeySummary
+
+func (p *SecurityOverview) GetAccessKeys() (v *AccessKeySummary) {
+	if !p.IsSetAccessKeys() {
+		return SecurityOverview_AccessKeys_DEFAULT
+	}
+	return p.AccessKeys
+}
+
+var SecurityOverview_TempTokens_DEFAULT *TempTokenSummary
+
+func (p *SecurityOverview) GetTempTokens() (v *TempTokenSummary) {
+	if !p.IsSetTempTokens() {
+		return SecurityOverview_TempTokens_DEFAULT
+	}
+	return p.TempTokens
+}
+
+var SecurityOverview_ConnectionTokens_DEFAULT *CountSummary
+
+func (p *SecurityOverview) GetConnectionTokens() (v *CountSummary) {
+	if !p.IsSetConnectionTokens() {
+		return SecurityOverview_ConnectionTokens_DEFAULT
+	}
+	return p.ConnectionTokens
+}
+
+var SecurityOverview_SSHKeys_DEFAULT *CountSummary
+
+func (p *SecurityOverview) GetSSHKeys() (v *CountSummary) {
+	if !p.IsSetSSHKeys() {
+		return SecurityOverview_SSHKeys_DEFAULT
+	}
+	return p.SSHKeys
+}
+
+var SecurityOverview_Passkeys_DEFAULT *PasskeySummary
+
+func (p *SecurityOverview) GetPasskeys() (v *PasskeySummary) {
+	if !p.IsSetPasskeys() {
+		return SecurityOverview_Passkeys_DEFAULT
+	}
+	return p.Passkeys
+}
+
+var SecurityOverview_AccessTokens_DEFAULT *CountSummary
+
+func (p *SecurityOverview) GetAccessTokens() (v *CountSummary) {
+	if !p.IsSetAccessTokens() {
+		return SecurityOverview_AccessTokens_DEFAULT
+	}
+	return p.AccessTokens
+}
+
+var SecurityOverview_Mfa_DEFAULT *MFASummary
+
+func (p *SecurityOverview) GetMfa() (v *MFASummary) {
+	if !p.IsSetMfa() {
+		return SecurityOverview_Mfa_DEFAULT
+	}
+	return p.Mfa
+}
+
+func (p *SecurityOverview) IsSetGeneratedAt() bool {
+	return p.GeneratedAt != nil
+}
+
+func (p *SecurityOverview) IsSetLoginSessions() bool {
+	return p.LoginSessions != nil
+}
+
+func (p *SecurityOverview) IsSetAssetSessions() bool {
+	return p.AssetSessions != nil
+}
+
+func (p *SecurityOverview) IsSetAccessKeys() bool {
+	return p.AccessKeys != nil
+}
+
+func (p *SecurityOverview) IsSetTempTokens() bool {
+	return p.TempTokens != nil
+}
+
+func (p *SecurityOverview) IsSetConnectionTokens() bool {
+	return p.ConnectionTokens != nil
+}
+
+func (p *SecurityOverview) IsSetSSHKeys() bool {
+	return p.SSHKeys != nil
+}
+
+func (p *SecurityOverview) IsSetPasskeys() bool {
+	return p.Passkeys != nil
+}
+
+func (p *SecurityOverview) IsSetAccessTokens() bool {
+	return p.AccessTokens != nil
+}
+
+func (p *SecurityOverview) IsSetMfa() bool {
+	return p.Mfa != nil
+}
+
+func (p *SecurityOverview) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("SecurityOverview(%+v)", *p)
+}
+
+type CredentialCount struct {
+	Enabled *int32 `thrift:"enabled,1,optional" json:"enabled,omitempty"`
+	Total   *int32 `thrift:"total,2,optional" json:"total,omitempty"`
+}
+
+func NewCredentialCount() *CredentialCount {
+	return &CredentialCount{}
+}
+
+func (p *CredentialCount) InitDefault() {
+}
+
+var CredentialCount_Enabled_DEFAULT int32
+
+func (p *CredentialCount) GetEnabled() (v int32) {
+	if !p.IsSetEnabled() {
+		return CredentialCount_Enabled_DEFAULT
+	}
+	return *p.Enabled
+}
+
+var CredentialCount_Total_DEFAULT int32
+
+func (p *CredentialCount) GetTotal() (v int32) {
+	if !p.IsSetTotal() {
+		return CredentialCount_Total_DEFAULT
+	}
+	return *p.Total
+}
+
+func (p *CredentialCount) IsSetEnabled() bool {
+	return p.Enabled != nil
+}
+
+func (p *CredentialCount) IsSetTotal() bool {
+	return p.Total != nil
+}
+
+func (p *CredentialCount) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("CredentialCount(%+v)", *p)
+}
+
+type UserCredentialOverview struct {
+	ID           string           `thrift:"id,1,required" json:"id"`
+	Name         *string          `thrift:"name,2,optional" json:"name,omitempty"`
+	Username     *string          `thrift:"username,3,optional" json:"username,omitempty"`
+	IsActive     *bool            `thrift:"is_active,4,optional" json:"is_active,omitempty"`
+	SSHKeys      *CredentialCount `thrift:"ssh_keys,5,optional" json:"ssh_keys,omitempty"`
+	AccessKeys   *CredentialCount `thrift:"access_keys,6,optional" json:"access_keys,omitempty"`
+	Passkeys     *CredentialCount `thrift:"passkeys,7,optional" json:"passkeys,omitempty"`
+	PrivateToken *bool            `thrift:"private_token,8,optional" json:"private_token,omitempty"`
+}
+
+func NewUserCredentialOverview() *UserCredentialOverview {
+	return &UserCredentialOverview{}
+}
+
+func (p *UserCredentialOverview) InitDefault() {
+}
+
+func (p *UserCredentialOverview) GetID() (v string) {
+	return p.ID
+}
+
+var UserCredentialOverview_Name_DEFAULT string
+
+func (p *UserCredentialOverview) GetName() (v string) {
+	if !p.IsSetName() {
+		return UserCredentialOverview_Name_DEFAULT
+	}
+	return *p.Name
+}
+
+var UserCredentialOverview_Username_DEFAULT string
+
+func (p *UserCredentialOverview) GetUsername() (v string) {
+	if !p.IsSetUsername() {
+		return UserCredentialOverview_Username_DEFAULT
+	}
+	return *p.Username
+}
+
+var UserCredentialOverview_IsActive_DEFAULT bool
+
+func (p *UserCredentialOverview) GetIsActive() (v bool) {
+	if !p.IsSetIsActive() {
+		return UserCredentialOverview_IsActive_DEFAULT
+	}
+	return *p.IsActive
+}
+
+var UserCredentialOverview_SSHKeys_DEFAULT *CredentialCount
+
+func (p *UserCredentialOverview) GetSSHKeys() (v *CredentialCount) {
+	if !p.IsSetSSHKeys() {
+		return UserCredentialOverview_SSHKeys_DEFAULT
+	}
+	return p.SSHKeys
+}
+
+var UserCredentialOverview_AccessKeys_DEFAULT *CredentialCount
+
+func (p *UserCredentialOverview) GetAccessKeys() (v *CredentialCount) {
+	if !p.IsSetAccessKeys() {
+		return UserCredentialOverview_AccessKeys_DEFAULT
+	}
+	return p.AccessKeys
+}
+
+var UserCredentialOverview_Passkeys_DEFAULT *CredentialCount
+
+func (p *UserCredentialOverview) GetPasskeys() (v *CredentialCount) {
+	if !p.IsSetPasskeys() {
+		return UserCredentialOverview_Passkeys_DEFAULT
+	}
+	return p.Passkeys
+}
+
+var UserCredentialOverview_PrivateToken_DEFAULT bool
+
+func (p *UserCredentialOverview) GetPrivateToken() (v bool) {
+	if !p.IsSetPrivateToken() {
+		return UserCredentialOverview_PrivateToken_DEFAULT
+	}
+	return *p.PrivateToken
+}
+
+func (p *UserCredentialOverview) IsSetName() bool {
+	return p.Name != nil
+}
+
+func (p *UserCredentialOverview) IsSetUsername() bool {
+	return p.Username != nil
+}
+
+func (p *UserCredentialOverview) IsSetIsActive() bool {
+	return p.IsActive != nil
+}
+
+func (p *UserCredentialOverview) IsSetSSHKeys() bool {
+	return p.SSHKeys != nil
+}
+
+func (p *UserCredentialOverview) IsSetAccessKeys() bool {
+	return p.AccessKeys != nil
+}
+
+func (p *UserCredentialOverview) IsSetPasskeys() bool {
+	return p.Passkeys != nil
+}
+
+func (p *UserCredentialOverview) IsSetPrivateToken() bool {
+	return p.PrivateToken != nil
+}
+
+func (p *UserCredentialOverview) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("UserCredentialOverview(%+v)", *p)
+}

@@ -35,7 +35,7 @@ import (
 // quote. It is pinned ONCE — two count assertions used to carry two literals,
 // and a third copy in the comment above had already drifted to an older
 // release's number. A change here is a change to the contract with the agent.
-const wantTools = 100
+const wantTools = 102
 
 func newRegistry(t *testing.T) *reg.Registry {
 	t.Helper()

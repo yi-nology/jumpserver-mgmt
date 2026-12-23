@@ -139,13 +139,15 @@ GET /api/v1/settings/public/open/        # v4 / v5 都是 AllowAny
 
 ## 3. v5.3.0 对齐清单
 
-### 3.1 新增工具（3 个，管理面 97 → **100**）
+### 3.1 新增工具（5 个，管理面 97 → **102**）
 
 | 工具 | 端点（5.3+） | 权限 | 说明 |
 |---|---|---|---|
 | `jms_agent_sessions` | `/terminal/agent/audit/sessions/` | `terminal.view_agentsession` | Agent / MCP 逻辑会话：谁授权、哪个 client、哪台资产、协议/账号、状态、expires；按用户/资产/状态/client/协议/账号/关键字过滤 |
 | `jms_agent_actions` | `/terminal/agent/audit/actions/` | `terminal.view_agentaction`（与 session 审计**独立**） | 一次 Agent 操作：kind（`connect_asset`/`execute_command`/`file_*`/`open_terminal`）、status、时间、`result` 摘要（JSON 文本、截断 + 脱敏） |
 | `jms_agent_clients_list` | `/authentication/user-agent-clients/` | `IsValidUser`（**个人视图**） | 调用者自己授权的 MCP 客户端（name/client_id/status/expires_at）；看不到别人 |
+| `jms_security_overview` | `/authentication/security-overview/` | `IsValidUser`（个人） | 登录/资产会话数 + access key（含 90 天未用）/temp token/connection token/SSH key/passkey/access token 计数 + MFA 状态 |
+| `jms_user_credentials` | `/audits/user-credentials/` | `rbac.view_usercredential` | 每用户的 SSH key / access key / passkey 启用与总数、是否有 private token；支持 search/is_active/tokenless_only |
 
 三个工具在非 5.3 上**先问能力再拒绝**（不碰端点），403 是错误不是空列表。
 
@@ -173,11 +175,9 @@ GET /api/v1/settings/public/open/        # v4 / v5 都是 AllowAny
 
 | 端点 | 为什么没包 |
 |---|---|
-| `GET /authentication/security-overview/` | 个人安全凭据概览（登录会话/access key/SSH key/passkey/MFA 汇总）；只读个人视图，价值偏「个人设置」，暂未做成工具 |
-| `GET /audits/user-credentials/` | 用户凭据总览（管理员视角，`rbac.view_usercredential`），支持 CSV/XLSX 导出；导出面不适合 MCP 工具 |
 | `GET /settings/setting/search/` | 系统设置搜索的**定义目录**（本地化标签/帮助，不含当前值）；对「改配置」类查询价值有限 |
 
-（如果后续要包，能力清单里加对应 `Since: 5.3.0` 的行即可。）
+（`/authentication/security-overview/` 与 `/audits/user-credentials/` 已分别包成 `jms_security_overview` / `jms_user_credentials`，见 §3.1。）
 
 ### 3.4 5.3 的非 API 变化（可能影响排查口径）
 
@@ -296,8 +296,9 @@ Core OAuth 2.1**（`/core/auth/agent/*`、`/.well-known/oauth-authorization-serv
 
 ### 5.4 版本兼容的对外口径
 
-- 管理面 **100 个工具**：97 个核心工具在 v4 / v5 都能用；3 个 Agent 工具 + `category` 过滤
-  只在 **5.3.0+** 可用（其他版本按能力清单给出拒绝句）。
+- 管理面 **102 个工具**：97 个核心工具在 v4 / v5 都能用；5 个 5.3 工具（`jms_agent_sessions` /
+  `jms_agent_actions` / `jms_agent_clients_list` / `jms_security_overview` / `jms_user_credentials`）
+  + `category` 过滤只在 **5.3.0+** 可用（其他版本按能力清单给出拒绝句）。
 - 执行面 **19 个工具（无 REST 凭据 18）**：v4 / v5 都能用；委派在 v4 上关闭（会话以 API 凭据身份跑）。
 
 ---
@@ -329,4 +330,4 @@ JMS_TEST_V4_URL=http://<host> JMS_TEST_V4_USERNAME=admin JMS_TEST_V4_PASSWORD='<
 4. **新能力必须带门控**：5.3 只读工具在调用端点前先 `requireCapability`（`handler/agent.go`）；
    守卫的 `SchemeCalls` 只列**呈现委派凭据**的函数，读工具的门控由能力检查 + 测试钉住。
 5. **守卫自证**：`python3 script/mutate-version-guard.py`（有 canary）、三仓
-   `go test ./internal/arch/`、`check_tool_docs.py --count 100`。
+   `go test ./internal/arch/`、`check_tool_docs.py --count 102`。

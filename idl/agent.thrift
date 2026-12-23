@@ -87,3 +87,83 @@ struct AgentClient {
   4: optional string status,
   5: optional string expires_at,
 }
+
+/** 登录会话汇总（个人安全概览）：总数 / 当前 / 其他设备。 */
+struct LoginSessionSummary {
+  1: optional i32 count,
+  2: optional i32 current,
+  3: optional i32 other,
+}
+
+/** 活跃 access key 汇总：数量、超过 unused_days 未使用的数量。 */
+struct AccessKeySummary {
+  1: optional i32 count,
+  2: optional i32 unused_count,
+  3: optional i32 unused_days,
+}
+
+/** 临时令牌汇总：未验证且未过期的数量、最早到期时间、功能是否开启。 */
+struct TempTokenSummary {
+  1: optional i32 count,
+  2: optional string next_expiry,
+  3: optional bool enabled,
+}
+
+/** 单一计数（asset_sessions / connection_tokens / ssh_keys / access_tokens）。 */
+struct CountSummary {
+  1: optional i32 count,
+}
+
+/** passkey 汇总：数量、功能是否开启。 */
+struct PasskeySummary {
+  1: optional i32 count,
+  2: optional bool enabled,
+}
+
+/** MFA 状态：是否启用、是否已配置可用后端。 */
+struct MFASummary {
+  1: optional bool enabled,
+  2: optional bool configured,
+}
+
+/**
+ * 个人安全凭据概览（jms_security_overview，5.3.0+）。
+ *
+ * 来自 /authentication/security-overview/（IsValidUser，只含调用者本人的
+ * 元数据，不含任何凭据值）。需要 JumpServer 5.3.0+。
+ */
+struct SecurityOverview {
+  1: optional string generated_at,
+  2: optional LoginSessionSummary login_sessions,
+  3: optional CountSummary asset_sessions,
+  4: optional AccessKeySummary access_keys,
+  5: optional TempTokenSummary temp_tokens,
+  6: optional CountSummary connection_tokens,
+  7: optional CountSummary ssh_keys,
+  8: optional PasskeySummary passkeys,
+  9: optional CountSummary access_tokens,
+  10: optional MFASummary mfa,
+}
+
+/** 一类凭据的计数：已启用 / 总数。 */
+struct CredentialCount {
+  1: optional i32 enabled,
+  2: optional i32 total,
+}
+
+/**
+ * 用户的凭据总览（jms_user_credentials 的一行，5.3.0+）。
+ *
+ * 来自 /audits/user-credentials/（需要 rbac.view_usercredential）。
+ * private_token 只给布尔值，不回凭据本身。
+ */
+struct UserCredentialOverview {
+  1: required string id,
+  2: optional string name,
+  3: optional string username,
+  4: optional bool is_active,
+  5: optional CredentialCount ssh_keys,
+  6: optional CredentialCount access_keys,
+  7: optional CredentialCount passkeys,
+  8: optional bool private_token,
+}

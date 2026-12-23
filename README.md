@@ -13,7 +13,7 @@
 
 | 仓库 | 是什么 | 工具数 |
 |---|---|---|
-| **`yi-nology/jumpserver-mgmt`**（本仓） | **管理面**：资产 / 账号 / 授权 / 连通性 / 命令过滤 / 标签 / 审计 / Agent-MCP 审计 / 登录策略 | 100 |
+| **`yi-nology/jumpserver-mgmt`**（本仓） | **管理面**：资产 / 账号 / 授权 / 连通性 / 命令过滤 / 标签 / 审计 / Agent-MCP 审计 / 凭据概览 / 登录策略 | 102 |
 | [`yi-nology/jumpserver-exec`](https://github.com/yi-nology/jumpserver-exec) | **执行面**：经堡垒机 koko(2222) 在受管机器上跑命令、传文件 | 19 |
 | [`yi-nology/jumpserver-kit`](https://github.com/yi-nology/jumpserver-kit) | 共用底座：协议层 / 门禁 / 输出契约 / 留痕 / 脱敏（**是库，不是服务**） | — |
 
@@ -143,11 +143,11 @@ jumpserver-mgmt --doctor   # 接线 + 堡垒机配置体检
 
 ### 3.1 工具数与凭据无关（执行面才有关）
 
-管理面**始终注册全部 100 个工具**，有没有凭据都一样 —— 注册看的是工具目录，
+管理面**始终注册全部 102 个工具**，有没有凭据都一样 —— 注册看的是工具目录，
 不看你配没配 `JUMPSERVER_TOKEN`。**没有凭据时，调用会在进门那一刻失败**
 （报「没配 URL / 没配 token」），而不是那个工具从清单里消失。
 
-⇒ 所以 `jumpserver-mgmt tools` 列出的数目**永远是 100**；它不变少，
+⇒ 所以 `jumpserver-mgmt tools` 列出的数目**永远是 102**；它不变少，
 少的是「能用」的那部分。
 
 ⚠️ **执行面不一样**：它有一个工具（`jmsx_inventory`，查资产清单）需要 REST
@@ -203,7 +203,7 @@ client ⇒ 没有 `JUMPSERVER_TOKEN` 时它**不注册** ⇒ 执行面是 18 而
 │   ├── doctor/                 ← 自检：接线与堡垒机配置
 │   └── tools/                  ← 工具目录：名字、风险、确认要求；`tools openapi` 生成 HTTP 契约
 ├── biz/                        ← 业务
-│   ├── handler/                ← 100 个工具的实现（一个域一个文件）
+│   ├── handler/                ← 102 个工具的实现（一个域一个文件）
 │   ├── model/jmsms/            ← 输出契约的生成物（thriftgo，产物入库）
 │   └── router/                 ← 装配：哪个域注册哪些工具
 ├── internal/                   ← 模块私有

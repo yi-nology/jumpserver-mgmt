@@ -27,14 +27,17 @@ import (
 )
 
 type agentFakeState struct {
-	mu            sync.Mutex
-	version       string
-	forbidActions bool
-	auditHits     int
-	clientHits    int
-	ftpHits       int
-	sessionCats   []string
-	ftpCats       []string
+	mu             sync.Mutex
+	version        string
+	forbidActions  bool
+	forbidOverview bool
+	auditHits      int
+	clientHits     int
+	overviewHits   int
+	credHits       int
+	ftpHits        int
+	sessionCats    []string
+	ftpCats        []string
 }
 
 func (s *agentFakeState) recordCat(dst *[]string, v string) {
@@ -124,6 +127,46 @@ func agentFakeBastion(t *testing.T, state *agentFakeState) http.Handler {
 				{"id": "c1", "name": "Claude Code", "client_id": "cli-1", "status": "active", "expires_at": "2026-12-27T10:00:00Z"},
 				{"id": "c2", "name": "Old Agent", "client_id": "cli-2", "status": "expired", "expires_at": "2026-12-01T10:00:00Z"},
 			}})
+		case "/api/v1/authentication/security-overview/":
+			state.mu.Lock()
+			state.overviewHits++
+			forbid := state.forbidOverview
+			state.mu.Unlock()
+			if forbid {
+				w.WriteHeader(http.StatusForbidden)
+				jsonOK(w, map[string]any{"detail": "permission denied"})
+				return
+			}
+			jsonOK(w, map[string]any{
+				"generated_at":      "2026-12-20T10:00:00Z",
+				"login_sessions":    map[string]any{"count": 3, "current": 1, "other": 2},
+				"asset_sessions":    map[string]any{"count": 2},
+				"access_keys":       map[string]any{"count": 2, "unused_count": 1, "unused_days": 90},
+				"temp_tokens":       map[string]any{"count": 0, "next_expiry": nil, "enabled": true},
+				"connection_tokens": map[string]any{"count": 1},
+				"ssh_keys":          map[string]any{"count": 1},
+				"passkeys":          map[string]any{"count": 0, "enabled": false},
+				"access_tokens":     map[string]any{"count": 1},
+				"mfa":               map[string]any{"enabled": true, "configured": true},
+			})
+		case "/api/v1/audits/user-credentials/":
+			state.mu.Lock()
+			state.credHits++
+			state.mu.Unlock()
+			jsonOK(w, map[string]any{"count": 3, "results": []map[string]any{
+				{"id": "u1", "name": "Alice", "username": "alice", "is_active": true,
+					"ssh_keys":    map[string]any{"enabled": 2, "total": 3},
+					"access_keys": map[string]any{"enabled": 1, "total": 1},
+					"passkeys":    map[string]any{"enabled": 0, "total": 0}, "private_token": true},
+				{"id": "u2", "name": "Bob", "username": "bob", "is_active": false,
+					"ssh_keys":    map[string]any{"enabled": 0, "total": 1},
+					"access_keys": map[string]any{"enabled": 0, "total": 0},
+					"passkeys":    map[string]any{"enabled": 1, "total": 1}, "private_token": false},
+				{"id": "u3", "name": "Carol", "username": "carol", "is_active": true,
+					"ssh_keys":    map[string]any{"enabled": 1, "total": 1},
+					"access_keys": map[string]any{"enabled": 0, "total": 0},
+					"passkeys":    map[string]any{"enabled": 0, "total": 0}, "private_token": false},
+			}})
 		case "/api/v1/terminal/sessions/":
 			state.recordCat(&state.sessionCats, r.URL.Query().Get("category"))
 			jsonOK(w, []map[string]any{
@@ -204,12 +247,21 @@ func TestAgentToolsRefuseBefore53WithoutTouchingTheirEndpoints(t *testing.T) {
 	if !strings.Contains(fileCatMsg, "agent/user log category filter") {
 		t.Errorf("file category refusal = %q, want the log-category capability wording", fileCatMsg)
 	}
+	overviewMsg := callExpectError(t, cs, "jms_security_overview", map[string]any{})
+	if !strings.Contains(overviewMsg, "personal security credential overview") {
+		t.Errorf("jms_security_overview refusal = %q, want its capability wording", overviewMsg)
+	}
+	credMsg := callExpectError(t, cs, "jms_user_credentials", map[string]any{})
+	if !strings.Contains(credMsg, "user credential overview") {
+		t.Errorf("jms_user_credentials refusal = %q, want its capability wording", credMsg)
+	}
 
 	state.mu.Lock()
 	defer state.mu.Unlock()
-	if state.auditHits != 0 || state.clientHits != 0 || state.ftpHits != 0 || len(state.sessionCats) != 0 {
-		t.Errorf("refused calls still reached the deployment: audit=%d client=%d ftp=%d sessionCats=%v",
-			state.auditHits, state.clientHits, state.ftpHits, state.sessionCats)
+	if state.auditHits != 0 || state.clientHits != 0 || state.ftpHits != 0 || len(state.sessionCats) != 0 ||
+		state.overviewHits != 0 || state.credHits != 0 {
+		t.Errorf("refused calls still reached the deployment: audit=%d client=%d overview=%d creds=%d ftp=%d sessionCats=%v",
+			state.auditHits, state.clientHits, state.overviewHits, state.credHits, state.ftpHits, state.sessionCats)
 	}
 }
 
@@ -367,5 +419,71 @@ func TestStatusCapabilitiesReflectTheRelease(t *testing.T) {
 				t.Errorf("%s: capability %s = %v, want %s", tc.version, k, caps[k], want)
 			}
 		}
+	}
+}
+
+func TestSecurityOverviewReads53Data(t *testing.T) {
+	state := &agentFakeState{version: "v5.3.0-ce"}
+	cs := agentSession(t, state)
+	out := testsupport.CallToolJSON(t, cs, "jms_security_overview", map[string]any{})
+	if out["generated_at"] != "2026-12-20T10:00:00Z" {
+		t.Errorf("generated_at = %v, want the API timestamp", out["generated_at"])
+	}
+	ls := out["login_sessions"].(map[string]any)
+	if ls["count"].(float64) != 3 || ls["current"].(float64) != 1 || ls["other"].(float64) != 2 {
+		t.Errorf("login_sessions = %v, want 3/1/2", ls)
+	}
+	ak := out["access_keys"].(map[string]any)
+	if ak["unused_count"].(float64) != 1 || ak["unused_days"].(float64) != 90 {
+		t.Errorf("access_keys = %v, want unused_count=1 unused_days=90", ak)
+	}
+	tt := out["temp_tokens"].(map[string]any)
+	if tt["enabled"] != true || tt["count"].(float64) != 0 {
+		t.Errorf("temp_tokens = %v, want enabled=true count=0", tt)
+	}
+	mfa := out["mfa"].(map[string]any)
+	if mfa["enabled"] != true || mfa["configured"] != true {
+		t.Errorf("mfa = %v, want enabled/configured true", mfa)
+	}
+	if out["ssh_keys"].(map[string]any)["count"].(float64) != 1 {
+		t.Errorf("ssh_keys = %v, want count=1", out["ssh_keys"])
+	}
+}
+
+func TestSecurityOverviewPermissionErrorIsNotZeroData(t *testing.T) {
+	state := &agentFakeState{version: "v5.3.0-ce", forbidOverview: true}
+	cs := agentSession(t, state)
+	msg := callExpectError(t, cs, "jms_security_overview", map[string]any{})
+	if strings.TrimSpace(msg) == "" {
+		t.Error("a 403 produced an empty error message")
+	}
+}
+
+func TestUserCredentialsReads53DataAndFilters(t *testing.T) {
+	state := &agentFakeState{version: "v5.3.0-ce"}
+	cs := agentSession(t, state)
+	out := testsupport.CallToolJSON(t, cs, "jms_user_credentials", map[string]any{})
+	if out["count"].(float64) != 3 || out["total"].(float64) != 3 {
+		t.Fatalf("user credentials envelope = %v, want count=3 total=3", out)
+	}
+	items := out["items"].([]any)
+	if items[0].(map[string]any)["username"] != "alice" || items[2].(map[string]any)["username"] != "carol" {
+		t.Errorf("items are not sorted by username: %v", items)
+	}
+	alice := items[0].(map[string]any)
+	if alice["ssh_keys"].(map[string]any)["enabled"].(float64) != 2 || alice["private_token"] != true {
+		t.Errorf("alice row = %v, want ssh enabled=2 private_token=true", alice)
+	}
+	bySearch := testsupport.CallToolJSON(t, cs, "jms_user_credentials", map[string]any{"search": "bob"})
+	if bySearch["count"].(float64) != 1 || bySearch["items"].([]any)[0].(map[string]any)["id"] != "u2" {
+		t.Errorf("search result = %v, want u2 only", bySearch)
+	}
+	inactive := testsupport.CallToolJSON(t, cs, "jms_user_credentials", map[string]any{"is_active": false})
+	if inactive["count"].(float64) != 1 || inactive["items"].([]any)[0].(map[string]any)["id"] != "u2" {
+		t.Errorf("is_active=false result = %v, want u2 only", inactive)
+	}
+	noSecret := testsupport.CallToolJSON(t, cs, "jms_user_credentials", map[string]any{"tokenless_only": true})
+	if noSecret["count"].(float64) != 2 {
+		t.Errorf("no_secret result = %v, want bob and carol", noSecret)
 	}
 }

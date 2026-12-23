@@ -96,6 +96,8 @@ func RegisterAgentTools(r *reg.Registry, c *repository.Client) {
 	registerAgentSessions(r, c)
 	registerAgentActions(r, c)
 	registerAgentClients(r, c)
+	registerSecurityOverview(r, c)
+	registerUserCredentials(r, c)
 }
 
 func registerAgentSessions(r *reg.Registry, c *repository.Client) {
@@ -400,6 +402,179 @@ func registerAgentClients(r *reg.Registry, c *repository.Client) {
 		if serverTotal > len(rows) {
 			notes = append(notes, "only "+jmsapi.Str(len(rows))+" of the "+jmsapi.Str(serverTotal)+
 				" clients the bastion holds were read")
+		}
+		res.Note = strings.Join(notes, "; ")
+		return render.Text(res)
+	})
+}
+
+// nestedMap returns a nested object from a raw row, or nil when it is absent
+// or not an object.
+func nestedMap(m map[string]any, key string) map[string]any {
+	if v, ok := m[key].(map[string]any); ok {
+		return v
+	}
+	return nil
+}
+
+// registerSecurityOverview reads the 5.3 personal security overview
+// (/authentication/security-overview/). It is the caller's own metadata:
+// login/asset session counts and credential counts (access keys, temp
+// tokens, connection tokens, SSH keys, passkeys, access tokens, MFA). No
+// credential value is ever read into the answer.
+func registerSecurityOverview(r *reg.Registry, c *repository.Client) {
+	type overviewArgs struct{}
+	reg.Add(r, &mcp.Tool{
+		Name: "jms_security_overview",
+		Description: "Personal security credential overview (JumpServer 5.3.0+): the caller's login/asset session counts, " +
+			"active access keys (including unused ones), temp tokens, connection tokens, SSH keys, passkeys, access tokens " +
+			"and MFA status. Caller-only metadata — it never returns another user's data or any secret value. " +
+			"Requires JumpServer 5.3.0+ (on older releases the capability gate refuses before calling the endpoint).",
+		OutputSchema: render.Schema[jmsms.SecurityOverview](),
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ overviewArgs) (*mcp.CallToolResult, any, error) {
+		if err := requireCapability(ctx, c, jmsapi.CapSecurityOverview); err != nil {
+			return render.Failf("%v", err)
+		}
+		var raw map[string]any
+		if err := c.GetQuery(ctx, jmsapi.ResSecurityOverview, nil, &raw); err != nil {
+			return render.Err(err)
+		}
+		res := &jmsms.SecurityOverview{GeneratedAt: jmsapi.FieldStr(raw["generated_at"])}
+		if v := nestedMap(raw, "login_sessions"); v != nil {
+			res.LoginSessions = &jmsms.LoginSessionSummary{
+				Count:   jmsapi.FieldInt32(v["count"]),
+				Current: jmsapi.FieldInt32(v["current"]),
+				Other:   jmsapi.FieldInt32(v["other"]),
+			}
+		}
+		if v := nestedMap(raw, "asset_sessions"); v != nil {
+			res.AssetSessions = &jmsms.CountSummary{Count: jmsapi.FieldInt32(v["count"])}
+		}
+		if v := nestedMap(raw, "access_keys"); v != nil {
+			res.AccessKeys = &jmsms.AccessKeySummary{
+				Count:       jmsapi.FieldInt32(v["count"]),
+				UnusedCount: jmsapi.FieldInt32(v["unused_count"]),
+				UnusedDays:  jmsapi.FieldInt32(v["unused_days"]),
+			}
+		}
+		if v := nestedMap(raw, "temp_tokens"); v != nil {
+			res.TempTokens = &jmsms.TempTokenSummary{
+				Count:      jmsapi.FieldInt32(v["count"]),
+				NextExpiry: jmsapi.FieldStr(v["next_expiry"]),
+				Enabled:    jmsapi.FieldBool(v["enabled"]),
+			}
+		}
+		if v := nestedMap(raw, "connection_tokens"); v != nil {
+			res.ConnectionTokens = &jmsms.CountSummary{Count: jmsapi.FieldInt32(v["count"])}
+		}
+		if v := nestedMap(raw, "ssh_keys"); v != nil {
+			res.SSHKeys = &jmsms.CountSummary{Count: jmsapi.FieldInt32(v["count"])}
+		}
+		if v := nestedMap(raw, "passkeys"); v != nil {
+			res.Passkeys = &jmsms.PasskeySummary{
+				Count:   jmsapi.FieldInt32(v["count"]),
+				Enabled: jmsapi.FieldBool(v["enabled"]),
+			}
+		}
+		if v := nestedMap(raw, "access_tokens"); v != nil {
+			res.AccessTokens = &jmsms.CountSummary{Count: jmsapi.FieldInt32(v["count"])}
+		}
+		if v := nestedMap(raw, "mfa"); v != nil {
+			res.Mfa = &jmsms.MFASummary{
+				Enabled:    jmsapi.FieldBool(v["enabled"]),
+				Configured: jmsapi.FieldBool(v["configured"]),
+			}
+		}
+		return render.Text(res)
+	})
+}
+
+// registerUserCredentials lists the 5.3 user credential overview
+// (/audits/user-credentials/, rbac.view_usercredential): per-user counts of
+// SSH keys, access keys and passkeys plus whether a private token exists.
+// It is a read model for credential hygiene reviews; it never returns a
+// credential value.
+func registerUserCredentials(r *reg.Registry, c *repository.Client) {
+	type userCredsArgs struct {
+		Search        string `json:"search,omitempty" jsonschema:"substring match on user name, username or id"`
+		IsActive      *bool  `json:"is_active,omitempty" jsonschema:"only active (true) or inactive (false) users"`
+		TokenlessOnly bool   `json:"tokenless_only,omitempty" jsonschema:"only users with no private token (private_token=false)"`
+		Limit         int    `json:"limit,omitempty" jsonschema:"max rows (default 30)"`
+	}
+	reg.Add(r, &mcp.Tool{
+		Name: "jms_user_credentials",
+		Description: "List users' credential overview (JumpServer 5.3.0+): enabled/total SSH keys, access keys and passkeys " +
+			"plus whether each user has a private token. Requires rbac.view_usercredential. Use it for credential hygiene " +
+			"(who lacks a token, who has stale keys); it returns counts only, never credential values. " +
+			"Requires JumpServer 5.3.0+ (older releases are refused by the capability gate).",
+		OutputSchema: render.Schema[render.ListOf[jmsms.UserCredentialOverview]](),
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, args userCredsArgs) (*mcp.CallToolResult, any, error) {
+		if err := requireCapability(ctx, c, jmsapi.CapUserCredentials); err != nil {
+			return render.Failf("%v", err)
+		}
+		rows, serverTotal, err := c.ListCounted(ctx, jmsapi.ResUserCredentials, nil)
+		if err != nil {
+			return render.Err(err)
+		}
+		q := strings.ToLower(strings.TrimSpace(args.Search))
+		countOf := func(m map[string]any, key string) *jmsms.CredentialCount {
+			v := nestedMap(m, key)
+			if v == nil {
+				return nil
+			}
+			return &jmsms.CredentialCount{
+				Enabled: jmsapi.FieldInt32(v["enabled"]),
+				Total:   jmsapi.FieldInt32(v["total"]),
+			}
+		}
+		res := render.ListSpec[map[string]any, jmsms.UserCredentialOverview]{
+			Rows: rows,
+			Keep: func(s map[string]any) bool {
+				if args.IsActive != nil && jmsapi.FieldBool(s["is_active"]) != nil {
+					if *jmsapi.FieldBool(s["is_active"]) != *args.IsActive {
+						return false
+					}
+				}
+				if args.TokenlessOnly && jmsapi.FieldBool(s["private_token"]) != nil && *jmsapi.FieldBool(s["private_token"]) {
+					return false
+				}
+				if q != "" {
+					blob := strings.ToLower(jmsapi.Str(s["id"]) + " " + jmsapi.Str(s["name"]) + " " + jmsapi.Str(s["username"]))
+					if !strings.Contains(blob, q) {
+						return false
+					}
+				}
+				return true
+			},
+			Map: func(s map[string]any) jmsms.UserCredentialOverview {
+				return jmsms.UserCredentialOverview{
+					ID:           jmsapi.Str(s["id"]),
+					Name:         jmsapi.FieldStr(s["name"]),
+					Username:     jmsapi.FieldStr(s["username"]),
+					IsActive:     jmsapi.FieldBool(s["is_active"]),
+					SSHKeys:      countOf(s, "ssh_keys"),
+					AccessKeys:   countOf(s, "access_keys"),
+					Passkeys:     countOf(s, "passkeys"),
+					PrivateToken: jmsapi.FieldBool(s["private_token"]),
+				}
+			},
+			Less: func(a, b jmsms.UserCredentialOverview) bool {
+				if a.GetUsername() != b.GetUsername() {
+					return a.GetUsername() < b.GetUsername()
+				}
+				return a.ID < b.ID
+			},
+			Limit: args.Limit,
+			Def:   30,
+			Max:   100,
+		}.Build()
+		notes := []string{}
+		if res.Truncated {
+			notes = append(notes, "showing "+jmsapi.Str(res.Count)+" of "+jmsapi.Str(res.Total)+" matching users")
+		}
+		if serverTotal > len(rows) {
+			notes = append(notes, "only "+jmsapi.Str(len(rows))+" of the "+jmsapi.Str(serverTotal)+
+				" user rows the bastion holds were read; older/newer rows may exist and are NOT in this answer")
 		}
 		res.Note = strings.Join(notes, "; ")
 		return render.Text(res)

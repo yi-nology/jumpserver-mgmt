@@ -12,7 +12,7 @@ JumpServer **v5.0** 堡垒机的精简 MCP（Model Context Protocol）工具集�
 `/api/swagger.json` **动态生成工具**，v5.0 的 OpenAPI 有 **544 个端点**，也就是 544 个 MCP 工具。工具数量到这个
 量级，agent 的工具选择会明显失准，每轮对话还要为工具定义付出大量上下文。另外该仓库**没有 LICENSE 文件**。
 
-本仓暴露 **100 个**经过挑选的工具：只读/审计、批量作业、以及一批带 confirm 闸门的写操作
+本仓暴露 **102 个**经过挑选的工具：只读/审计、批量作业、以及一批带 confirm 闸门的写操作
 （**准确**的清单与每个工具的风险见 `jumpserver-mgmt tools`）。
 
 工具的返回契约由 `idl/`（摊平布局）定义（入口 `jmsms.thrift` include 各域文件；
@@ -39,8 +39,8 @@ JumpServer **v5.0** 堡垒机的精简 MCP（Model Context Protocol）工具集�
 | `/terminal/agent/audit/sessions/` | `jms_agent_sessions`（权限 `terminal.view_agentsession`） |
 | `/terminal/agent/audit/actions/` | `jms_agent_actions`（权限 `terminal.view_agentaction`，与 session 独立） |
 | `/authentication/user-agent-clients/` | `jms_agent_clients_list`（个人视图：调用者自己授权的 MCP 客户端） |
-| `/authentication/security-overview/` | 个人安全凭据概览（未包成工具） |
-| `/audits/user-credentials/` | 用户凭据总览（未包成工具，导出面不适合 MCP） |
+| `/authentication/security-overview/` | `jms_security_overview`（个人安全凭据概览，5.3+ 门控） |
+| `/audits/user-credentials/` | `jms_user_credentials`（用户凭据总览，5.3+ 门控，含 `search`/`is_active`/`tokenless_only` 过滤） |
 | `/settings/setting/search/` | 系统设置搜索的定义目录（未包成工具） |
 
 **5.3.0 对既有端点/行为的影响**：

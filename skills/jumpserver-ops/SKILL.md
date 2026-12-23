@@ -24,7 +24,7 @@ metadata:
 
 | 服务器 | 用途 | 工具数 |
 |---|---|---|
-| `jumpserver` | **管理面**：资产、账号、权限、用户、资产树、命令过滤、审计、Agent-MCP 审计 | 100 |
+| `jumpserver` | **管理面**：资产、账号、权限、用户、资产树、命令过滤、审计、Agent-MCP 审计、凭据概览 | 102 |
 | `jms-exec` | **执行面**：在受管机器上跑命令、传文件 | 19（无 REST 凭据 18） |
 
 所有连接都经堡垒机（koko 2222），会话在 JumpServer 里有录像。
@@ -117,6 +117,8 @@ metadata:
     ├── Agent/MCP 会话审计    → jms_agent_sessions（5.3.0+：谁授权哪个 MCP 客户端连了哪台资产）
     ├── Agent/MCP 操作审计    → jms_agent_actions（5.3.0+：connect/execute_command/file_* 及结果摘要）
     ├── 我授权的 MCP 客户端   → jms_agent_clients_list（5.3.0+，个人列表）
+    ├── 我的安全凭据概览       → jms_security_overview（5.3.0+：会话数/密钥数/MFA）
+    ├── 用户凭据总览           → jms_user_credentials（5.3.0+：每人的密钥计数）
     └── 高危操作不留长期凭证  → jms_delegation_call
         ├── 凭据配好了吗      → jms_delegation_status
         └── 它真的绑住了吗    → jms_delegation_probe（只读，逐条看堡垒机怎么拒）

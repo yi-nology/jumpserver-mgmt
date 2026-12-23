@@ -42,6 +42,8 @@ var Table = reg.PolicyTable{
 	"jms_agent_actions":            {Risk: jms.Risk_read},
 	"jms_agent_clients_list":       {Risk: jms.Risk_read},
 	"jms_agent_sessions":           {Risk: jms.Risk_read},
+	"jms_security_overview":        {Risk: jms.Risk_read},
+	"jms_user_credentials":         {Risk: jms.Risk_read},
 	"jms_asset_audit":              {Risk: jms.Risk_read},
 	"jms_asset_create":             {Risk: jms.Risk_write, Confirm: "set confirm=true to create the asset"},
 	"jms_asset_delete":             {Risk: jms.Risk_destructive, Confirm: "set confirm=true to delete the asset"},

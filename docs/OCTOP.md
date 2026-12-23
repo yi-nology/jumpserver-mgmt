@@ -88,7 +88,7 @@ jumpserver-mgmt serve http
 ⚠️ `JMS_HTTP_TOKEN` 就是整个访问策略；默认只绑 `127.0.0.1`，跨机访问要自己加
 TLS/反向代理与 ACL。
 
-⚠️ **探测能列出 100 个工具，不代表 token 对**：`tools/list` 不碰堡垒机。验证凭据要
+⚠️ **探测能列出 102 个工具，不代表 token 对**：`tools/list` 不碰堡垒机。验证凭据要
 调一次 `jms_status`（它会打 `/users/profile/`，看 `auth_ok` / `error`）。
 
 ## 3. 工具名与工具规模
@@ -97,7 +97,7 @@ Octop 给工具名加前缀：`{连接器名}_{工具名}`。本仓 server 名�
 ⇒ 实际工具名是 `jumpserver_jms_assets_list`、`jumpserver_jms_permission_coverage` …
 技能与文档里用裸名指代，模型按实际带前缀的名字调用。
 
-管理面 **100 个工具**，执行面 19 个（无 REST 凭据 18）。两个都挂给同一个专家 =
+管理面 **102 个工具**，执行面 19 个（无 REST 凭据 18）。两个都挂给同一个专家 =
 116 个工具，部分模型会静默截断长工具列表 ⇒ **按任务分开挂**：改配置挂管理面，
 跑命令挂执行面；要一起用就建两个专家。Octop 的自定义 MCP **不支持工具白名单**
 （归一化只保留 transport/url/headers/command/args/env 等字段，`allowed_tools` 会被
