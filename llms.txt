@@ -36,6 +36,8 @@
   可选 `JUMPSERVER_OTP`（base32 TOTP）；`POST /api/v1/authentication/auth/` 两版都有；Bearer 会过期，服务自动续，401 只对读请求重发。
 - 两种凭据都配时 `JUMPSERVER_TOKEN` 优先；管理面必须有一种凭据，否则启动失败。
 - 委派（仅 v5）: `JMS_DELEGATION_SECRET`（推荐 `~/.config/jumpserver-mgmt/delegation.key`，0600）、`JMS_DELEGATION_USER_ID`（默认查 `username=ai`）、`JMS_DELEGATION_ORG_ID`（默认 `DEFAULT`）。
+- **SSH 公钥**：只用于 koko(2222) 终端登录（执行面 `JMS_KOKO_USER` + `JMS_KOKO_KEY`，只接 ssh-rsa），**不是** REST 凭据；两版都登记在 SSHKey 表（`jms_user_sshkey_add` 或 UI 个人设置 → SSH 公钥），`User.public_key` 字段 koko 不认。
+- 本服务不消费的 JumpServer 认证方式：AccessKey / API Key（AK/SK 签名）、OAuth2 / AccessToken、Session。
 
 ## 文档
 

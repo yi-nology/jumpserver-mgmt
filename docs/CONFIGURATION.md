@@ -80,6 +80,10 @@ cat ~/.ssh/id_rsa.pub
 ⚠️ **不要往 `User.public_key` 字段写**。那个字段 PATCH 回来是 200、
 `can_public_key_auth` 报 True，但**什么都没存**，密钥也登不上。
 
+⚠️ 两版（v4.10.19 / v5.2.1）的 `check_public_key` 都读 **SSHKey 表**，v4 也有 `POST /authentication/ssh-key/`
+（`jms_user_sshkey_add` 两版同一路径）。这个公钥只用来登 **koko**（执行面的 `JMS_KOKO_KEY`），
+**不能**当 REST API 凭据 —— 管理面 REST 只认 PrivateToken 或账号密码换 Bearer（见 [`USAGE.md`](USAGE.md) §1.3–1.4）。
+
 ### 2.3 接线
 
 服务是 **stdio** 传输，用 `mcp update` 指向运行时的二进制：

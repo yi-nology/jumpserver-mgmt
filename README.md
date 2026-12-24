@@ -33,7 +33,10 @@
 ⚠️ **PrivateToken 两版都没有创建 / 读取它的 API** —— 在堡垒机主机上用 Django shell
 `u.create_private_token()` / `u.private_token.key` 签发与读取；拿不到时改用账号密码登录。
 ⚠️ v5 UI 的「API Key / API 授权」是 AccessKey（AK/SK 签名），**不是**本服务用的 PrivateToken。
-按 JumpServer 版本怎么选凭据、各版本支持哪些能力，见 [`docs/USAGE.md`](docs/USAGE.md)。
+执行面 `jms-exec` 另需一个 koko 登录用的 RSA 私钥（**SSH 公钥**，`JMS_KOKO_KEY`）：公钥登记在用户的 SSHKey 表
+（管理面 `jms_user_sshkey_add` 或 UI 个人设置 → SSH 公钥；v4 / v5 同一张表，`User.public_key` 字段 koko 不认）。
+SSH 公钥不能当 REST 凭据；JumpServer 另外支持的 API Key（AK/SK 签名）与 OAuth2 本服务不消费。
+按 JumpServer 版本怎么选凭据、各版本支持哪些能力，见 [`docs/USAGE.md`](docs/USAGE.md) §1.3–1.4。
 
 ---
 

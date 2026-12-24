@@ -97,6 +97,57 @@ v4 与 v5 都注册了 `POST /api/v1/authentication/auth/`：
 - v4 没有 `chat_ai` 应用 ⇒ 委派关闭，会话/调用以 API 凭据身份进行（`--doctor` 的 `delegation` 一行会 WARN）。
 - 自检：`jms_delegation_status`（配好了吗）、`jms_delegation_probe`（只读，逐条看堡垒机怎么拒）。
 
+### 1.3 其他接入方式：SSH 公钥 / API Key / OAuth2
+
+JumpServer 自身的认证入口比本服务支持的两种多。先把边界说清楚（对着 v4.10.19 / v4.10.20-lts、
+v5.2.1 源码核过）：
+
+| JumpServer 的认证方式 | v4 | v5 | 本服务（管理面）是否支持 | 说明 |
+|---|---|---|---|---|
+| **PrivateToken** → `Authorization: Token <key>` | ✅ 认 | ✅ 认 | ✅ 支持 | `JUMPSERVER_TOKEN`；两版都没有签发/读取 API（见 §1.1） |
+| **账号密码登录 → Bearer**（`POST /api/v1/authentication/auth/`） | ✅ | ✅ | ✅ 支持 | `JUMPSERVER_USERNAME` + `JUMPSERVER_PASSWORD`（+ `JUMPSERVER_OTP`） |
+| **SSH 公钥**（koko 2222 终端登录） | ✅ | ✅ | ❌ 不是 REST 凭据；**执行面**用它（`JMS_KOKO_KEY`） | 见 §1.4。DRF 的认证类里**没有**公钥认证 ⇒ 不能拿 SSH 公钥去调 API |
+| **AccessKey / API Key**（AK/SK，HTTP Signature） | ✅ | ✅ | ❌ 不支持 | JumpServer 的 DRF 注册了 `SignatureAuthentication` / `ServiceAuthentication`；UI 上叫「API Key」（v5 设置里另有「API 授权」页）。它**不是** PrivateToken —— 别把它填进 `JUMPSERVER_TOKEN` |
+| **OAuth2 / AccessToken / Session** | ✅ | ✅ | ❌ 不支持 | 服务只消费 `Token` 头与登录换来的 `Bearer` |
+
+- 核对依据：`apps/jumpserver/settings/libs.py` 的 `REST_FRAMEWORK.DEFAULT_AUTHENTICATION_CLASSES`
+  在两版里只有 ServiceAuthentication / SignatureAuthentication / PrivateTokenAuthentication /
+  AccessTokenAuthentication / OAuth2Authentication / SessionAuthentication（v5 多一个 ChatAI 委派），
+  **没有** SSH 公钥认证。
+- 所以管理面的 REST 凭据只有两种可用形态：**PrivateToken** 或 **账号密码登录换 Bearer**。
+
+### 1.4 SSH 公钥接入（koko 登录，执行面用）
+
+SSH 公钥不是给管理面 REST 用的，是给**执行面**登录 koko(2222) 用的：拿对应的 RSA 私钥
+（`JMS_KOKO_KEY`）以 `JMS_KOKO_USER` 登录，再开会话。两版的公钥校验都读 **SSHKey 表**
+（v4.10.19 / v5.2.1 的 `apps/users/models/user/_auth.py` 里 `check_public_key` 都是遍历
+`self.user_ssh_keys` → `self.ssh_keys.filter(is_active=True)`），**不**读 `User.public_key` 字段。
+
+1. **生成 RSA 密钥**（只接受 `ssh-rsa`；ed25519 会被 koko 静默拒绝，看起来像权限问题）：
+
+   ```bash
+   ssh-keygen -t rsa -b 4096 -f ~/.ssh/id_rsa
+   cat ~/.ssh/id_rsa.pub
+   ```
+
+2. **把公钥登记到堡垒机用户**（执行面登录用的那个，比如 `ai`）：
+
+   - 走本服务（管理面）：`jms_user_sshkey_add {"user":"ai","public_key":"ssh-rsa AAAA... comment","confirm":true}`
+     —— 它写 `POST /api/v1/authentication/ssh-key/`（SSHKey 表），v4 / v5 同一路径。
+     ⚠️ 这个 API **只能给调用凭据属主**登记（两版都没有跨用户端点）；要给别人登记用
+     v5 的 `JMS_DELEGATION_USER_ID` 委派，或者在堡垒机 UI 上操作。
+   - 走堡垒机 UI：个人设置 → SSH 公钥 → 粘贴（v4 / v5 都有）。
+   - ⚠️ **不要**去 PATCH `User.public_key`：返回 200、`can_public_key_auth=true`，但 koko 登录不认。
+
+3. **执行面接线**：`JMS_BASTION_HOST`、`JMS_KOKO_USER=ai`、`JMS_KOKO_KEY=~/.ssh/id_rsa`（私钥权限 600）。
+
+4. **验证**：`jumpserver-exec --doctor` 的 `koko_login` 行 OK、`key_type` 为 `ssh-rsa`；
+   或会话里 `jmsx_reachable {"asset":"<资产名>"}` → `reachable: true`。
+
+想把 §1.1 的 PrivateToken 签出来，也可以 SSH 公钥登录**堡垒机宿主机**（操作系统的 SSH 公钥，
+不是 JumpServer 的 koko 登录）：把公钥加到宿主机 `~/.ssh/authorized_keys`，`ssh <ops-host>` 之后
+`docker exec -it jms_core /bin/bash` 再跑 `manage.py shell`（§1.1 的命令）。
+
 ---
 
 ## 2. 版本是怎么判定的（以及怎么自己指定）
@@ -162,7 +213,7 @@ jumpserver-mgmt doctor      # 等价于 --doctor
 | 全部调用 401 | PrivateToken 错 / 被刷新了，或登录密码错；换 PrivateToken 或重新核对密码 |
 | 某个 5.3 工具被拒，说这个部署没有该能力 | 版本不是 5.3.0+，或版本未知（只配了 `v5`）⇒ 配精确 release 或升级堡垒机 |
 | v4 上报 `perm_account_invalid` | 在 v4 上它**同时**表示「账号字段不对」与「没人被授权用这个资产」（后者更常见） |
-| v4 上新加的公钥登不上 | v4 的 koko 公钥登记在用户 `public_key` 字段，不是 v5 的独立 SSHKey 表；且 koko 只接 `ssh-rsa` |
+| 新登记的公钥登不上 | 公钥没进 SSHKey 表（两版都读 `ssh_keys`，PATCH `User.public_key` 不算）或不是 `ssh-rsa`（koko 只接 RSA，ed25519 被静默拒绝） |
 | v4 上超管仍 403 | v4 超管要有 `system_roles` 里的 SystemAdmin（只设 `role` 不够） |
 
 更多 v4 / v5 的坑与实测记录见 [`../skills/jumpserver-ops/references/version-compat.md`](../skills/jumpserver-ops/references/version-compat.md)

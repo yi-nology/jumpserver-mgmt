@@ -237,6 +237,14 @@ POST /api/v1/authentication/auth/   {"username":"...","password":"..."}
 两版同形。v4 的 `get_asset_accounts_by_alias`：UUID 按 id 查，否则按 name 查；而普通账号的
 `alias == id` ⇒ 发 UUID 两版都通。只有动态账号（`@USER` / `@INPUT`）在两版有差别；本仓挑真实账号。
 
+### 4.2.1 本服务不消费的认证方式
+
+- **SSH 公钥**：只能登 koko(2222)（执行面的 `JMS_KOKO_USER` + `JMS_KOKO_KEY`），**不是** REST 凭据 —— 两版
+  `REST_FRAMEWORK.DEFAULT_AUTHENTICATION_CLASSES` 里只有 Service/Signature(AK/SK)/PrivateToken/AccessToken/
+  OAuth2/Session（v5 另有 ChatAI 委派），没有公钥认证。
+- **AccessKey / API Key（AK/SK，HTTP Signature）**、**OAuth2 / AccessToken / Session**：JumpServer 有，本服务不用；
+  AK/SK 不是 PrivateToken，别填进 `JUMPSERVER_TOKEN`。
+
 ### 4.3 v4 登录与权限的坑（2026-10-31 真机实测，仍适用）
 
 - v4 的「没这条路由」处理器会 500（弱口令触发 `PasswordTooSimple` 时也可能 500）——
@@ -248,7 +256,7 @@ POST /api/v1/authentication/auth/   {"username":"...","password":"..."}
   「账号存在但没人被授权用这个资产」—— 后者才是常见那一个。
 - SSH 账号 ≠ 堡垒机账号（`opsuser` 可能只在宿主机有，JumpServer 里没有）；
   v4 超管是 `system_roles` 里有 SystemAdmin（只设 `role='Admin'` 仍 403）；
-  v4 上 koko 公钥登记在用户 `public_key` 而不是 v5 的 `SSHKey` 表（执行面实跑要登记）。
+  koko 登录用的 SSH 公钥两版都登记在 **SSHKey 表**（v4.10.19 / v5.2.1 的 `check_public_key` 都遍历 `self.ssh_keys`，v4 也有 `POST /authentication/ssh-key/`），**不**读 `User.public_key` 字段；且 koko 只接 `ssh-rsa`。
 
 ---
 
