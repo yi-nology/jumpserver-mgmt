@@ -5,11 +5,11 @@
 ## 机器事实
 
 - module: `github.com/yi-nology/jumpserver-mgmt`
-- version: `v0.24.1`
+- version: `v0.24.2`
 - binary: `jumpserver-mgmt`（子命令：`serve` / `doctor` / `tools` / `version`）
 - MCP server 名: `jumpserver`，工具前缀 `jms_*`，共 102 个工具（97 个核心 + 5 个 5.3.0+ 门控）
 - Go: 1.27.x
-- 共用底座: `github.com/yi-nology/jumpserver-kit` v0.23.1
+- 共用底座: `github.com/yi-nology/jumpserver-kit` v0.23.2
 - 执行面姊妹服务: `github.com/yi-nology/jumpserver-exec`（19 个工具，无 REST 凭据 18 个）
 
 ## JumpServer 版本支持
