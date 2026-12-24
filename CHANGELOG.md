@@ -6,15 +6,16 @@
 
 ### 变更
 
-- 文档：`docs/USAGE.md` 新增「其他接入方式：SSH 公钥 / API Key / OAuth2」与「SSH 公钥接入（koko 登录）」；
-  澄清 SSH 公钥只用于执行面 koko 登录（REST 认证类无公钥认证）、两版都登记在 SSHKey 表，
-  修正多处「v4 公钥登记在 `User.public_key`」的过时说法。
-- 依赖地板追平（oekit BOM v0.16.14）；底座抬到 jumpserver-kit v0.23.1。
-
 ### 新增
 
 ### 修复
 
+## [0.24.1] - 2026-12-24
+### 变更
+- 文档：`docs/USAGE.md` 新增「其他接入方式：SSH 公钥 / API Key / OAuth2」与「SSH 公钥接入（koko 登录）」；
+  澄清 SSH 公钥只用于执行面 koko 登录（REST 认证类无公钥认证）、两版都登记在 SSHKey 表，
+  修正多处「v4 公钥登记在 `User.public_key`」的过时说法。
+- 依赖地板追平（oekit BOM v0.16.14）；底座抬到 jumpserver-kit v0.23.1。
 ## [0.24.0] - 2026-12-24
 ### 变更
 - **`jms_status` 暴露能力三态**：`capabilities` 字段（`chat_ai_delegation` / `agent_mcp_audit` /
