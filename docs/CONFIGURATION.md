@@ -513,6 +513,8 @@ CLI 上看到的 `[OK]/[WARN]/[FAIL]` 就是每项 check 的 `status`。
 | 节点建出来没有名字 | 传 `value` 不是 `name` | 节点的**可写字段是 `value`** |
 | 删节点报 403 | 先把资产移出 | 「节点里还有资产」 |
 | MCP 进程 exit 137 / 无 stderr | 换一个**新路径** | 受执行策略限制的环境里，覆盖已存在路径的二进制会被杀 |
+| MCP 起不来（`spawn … ENOENT`）、工具凭空消失 | `python3 script/publish-mcp.py --status` | 连接文件指着**已被清理**的旧时间戳目录；把它的 `command` 改指 `~/.local/jumpserver-mgmt-runtime/current/jumpserver-mgmt`（§8.1） |
+| 发版后调的还是旧二进制 | 同上 | 连接文件钉着时间戳目录（不会自己变）；指向 `current` 才会跟着发版走 |
 | `replacement directory ... does not exist` | `./script/restore-go-modcache.sh` | Go module cache 被清空 |
 | `go mod tidy` 失败 | 别 tidy | 受限网络下抓不到测试专用依赖，手改 `go.mod` |
 
@@ -521,16 +523,18 @@ CLI 上看到的 `[OK]/[WARN]/[FAIL]` 就是每项 check 的 `status`。
 ## 8. 改代码 → 生效
 
 ```
-改代码 → ./script/build.sh → python3 script/publish-mcp.py
-       → mcp update（用 publish 输出的命令）→ 重启会话
+改代码 → ./script/build.sh → python3 script/publish-mcp.py → 重启会话
 ```
 
-| 目录 | 是什么 | 谁改 |
+`publish-mcp.py` 把二进制发布到**新的时间戳目录**（不覆盖旧的），确认它起得来，
+再把稳定指针 `current` 换靶到这个目录。**指向 `current` 的连接文件什么都不用改。**
+
+| 目录 | 是什么 | 谁改它 |
 |---|---|---|
 | 仓库源码目录 | **源码**，唯一真相 | 你 / AI |
 | `./bin/` | **构建产物** | `script/build.sh` |
-| `~/.local/jumpserver-mgmt-runtime/<stamp>/` | **运行时二进制**，MCP 配置指向这里 | `script/publish-mcp.py` |
-| 你的 MCP 客户端配置文件 | **接线**，记录上面那个路径 + 环境变量 | `mcp update` |
+| `~/.local/jumpserver-mgmt-runtime/<stamp>/` | **运行时二进制**，一份一个版本（`current` 软链指向最新发布的那份） | `script/publish-mcp.py` |
+| 你的 MCP 连接文件 | **接线**：`command` 指向 `…-runtime/current/jumpserver-mgmt` + 环境变量 | 一次性写好，之后不用动 |
 
 **改源码 ≠ 生效。** 已经跑起来的 MCP 进程还持有旧二进制，必须重启会话。
 
@@ -538,6 +542,35 @@ CLI 上看到的 `[OK]/[WARN]/[FAIL]` 就是每项 check 的 `status`。
 > （exit 137、无 stderr）。`publish-mcp.py` 已经这么做了，不要自己写 `cp` 覆盖。
 
 改完记得看工具数：管理面加一个工具应该 **N+1**（102 → 103）。没变说明注册表漏了。
+
+### 8.1 连接文件钉什么：按版本的使用策略
+
+每份连接文件（MCP 配置、插件缓存、客户端设置）都写着一个 `command`。它指向什么，
+决定了发版之后它是跟着走、还是钉在旧版：
+
+| 连接文件 | `command` 指向 | 发版后 | 谁维护 |
+|---|---|---|---|
+| `~/.minimax/mcp.json`（`jumpserver`） | `…-runtime/current/jumpserver-mgmt` | **不用动**，重启会话即新版 | `script/release.py` 发版时迁移一次（之后不再改这个文件；`current` 没真的指到新目录时退回时间戳路径，绝不指死路径） |
+| ZCode / CodeBuddy 插件（`integrations build --binary …`） | 同上：`--binary` 传 `current` 的路径 | 不用动；重装插件才重写 | build 时写进 `.mcp.json` |
+| ZCode `config.json` / CodeBuddy / Qoder（`integrations install --binary …`） | 同上 | 不用动 | install 时写入 |
+| 要钉住某一版（对照 / 灰度 / 回滚） | `…-runtime/<stamp>/jumpserver-mgmt` | **永不自动变**：清理不会删还有人指着的目录；mcp.json 里指着**别的**时间戳目录的条目，`release.py` 也当钉版、不动 | 手工 |
+| MiMo Desktop | `~/.local/jumpserver-mgmt-mimo-runtime/jumpserver-mgmt/<版本>/` | 每版一份、内容校验 | `integrations install --client mimo` |
+| `go install` / release 二进制 | PATH 上的 `jumpserver-mgmt` | `go install …@latest` 重装 | 你 |
+| HTTP 面（URL + Bearer） | 不写 `command` | 常驻的 `serve http` 进程要**手动重启**才换版 | 你 |
+
+⚠️ **别让连接文件指向时间戳目录来「跟随发版」**：那个目录三次发版后会被清理
+（除非还有已知连接文件指着它），下一次启动就是 `spawn … ENOENT` ——
+连接文件看着完好，工具却没了。
+
+```bash
+python3 script/publish-mcp.py --status                    # 每份连接文件钉的版本、指向的还在不在（有 MISSING ⇒ 退出码 1）
+python3 script/publish-mcp.py --point 20261224-133127     # 回滚 / 首次采用：把 current 指到已有的时间戳目录
+```
+
+`--status` 与清理只认**已知位置**的连接文件（`~/.minimax/mcp.json`、ZCode 配置与插件缓存、
+Qoder、CodeBuddy、MiMo）；别的位置用 `JMS_RUNTIME_READERS` 追加（glob，`os.pathsep` 隔开）。
+不认识的连接文件，清理也保护不到。**读不了**的连接文件（权限）它指着谁不知道 ⇒
+`--status` 明说并退出码 1，清理整轮不删。清理只碰时间戳形状的目录，运行时根下别的东西不动。
 
 > 开发环境的完整流程、验证要求与常见坑见 [`DEVELOPMENT.md`](DEVELOPMENT.md)。
 

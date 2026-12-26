@@ -39,7 +39,8 @@ python3 integrations/verify.py
 ## 插件 / 技能包
 
 ```bash
-./bin/jumpserver-mgmt integrations build --binary ./bin/jumpserver-mgmt
+python3 script/publish-mcp.py                     # 先发布：二进制落在运行时目录，current 指向它
+./bin/jumpserver-mgmt integrations build --binary ~/.local/jumpserver-mgmt-runtime/current/jumpserver-mgmt
 ```
 
 产物在 `integrations/dist/`（**不入库**，带 `manifest.json` 与 sha256）：
@@ -50,6 +51,14 @@ python3 integrations/verify.py
 | CodeBuddy | `codebuddy plugin marketplace add integrations/dist/codebuddy/marketplace` → `codebuddy plugin install <plugin>@<server>-local`（隔离环境实测；会话未真调） |
 | MiniMax | 把 `dist/minimax/skills/*` 拷到 `~/.minimax/skills/` |
 | WorkBuddy / 豆包工作 | 上传 `dist/<client>/<skill>.zip` |
+
+插件里的 `command` 是 build 时替换成的绝对路径。
+
+⚠️ **`--binary` 传稳定指针 `~/.local/jumpserver-mgmt-runtime/current/jumpserver-mgmt`**（先 `python3 script/publish-mcp.py` 发布）。
+别传 `./bin/jumpserver-mgmt`（每次构建都被覆盖）或某个时间戳目录（三次发版后会被清理）——
+插件把这个路径**钉**在缓存里，路径一失效，下一次启动就是 `spawn … ENOENT`、工具凭空消失。
+`python3 script/publish-mcp.py --status` 能查出哪份插件缓存指着已经不存在的目录。
+每种连接文件该指向什么，见 [`docs/CONFIGURATION.md`](../docs/CONFIGURATION.md) §8.1。
 
 ## 验证边界
 

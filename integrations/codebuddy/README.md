@@ -31,9 +31,11 @@ CLI 把 `~/.codebuddy.json` 分成两个 scope（源码 `getMcpFilePath` 已核�
 ## C. 插件
 
 ```bash
-./bin/jumpserver-mgmt integrations build --binary ./bin/jumpserver-mgmt
+./bin/jumpserver-mgmt integrations build --binary ~/.local/jumpserver-mgmt-runtime/current/jumpserver-mgmt
 ```
 
+⚠️ `--binary` 传稳定指针 `…-runtime/current/jumpserver-mgmt`，别传时间戳目录或 `./bin/`：
+插件把路径钉在缓存里，路径失效后下一次启动就是 `spawn … ENOENT`（见 [`../README.md`](../README.md)）。
 产物是**本地市场** `integrations/dist/codebuddy/marketplace/`：
 
 ```bash
