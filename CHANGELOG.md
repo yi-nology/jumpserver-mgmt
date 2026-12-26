@@ -5,6 +5,13 @@
 ## [Unreleased]
 
 ### 变更
+
+### 新增
+
+### 修复
+
+## [0.25.0] - 2026-12-26
+### 变更
 - **发布不再是 Python 脚本**：`script/publish-mcp.py` 与它的测试（`script/test_publish_mcp.py`）移除，
   改为二进制自己的子命令 `jumpserver-mgmt runtime publish|status|point`（无需 Python）。实现只有一份，在底座
   `pkg/integrations`，随 `go test ./...` 一起跑。命令对照：`python3 script/publish-mcp.py` →
@@ -36,7 +43,6 @@
   它前面还有第三方库的 WARNING）。
 - 连接文件迁移认 argv 数组形态与 `~` 开头的 `command`（与清理同一个判据）；迁移结论的 JSON **不带**条目的
   env（里面是凭据）；连接文件不存在不再被说成「不是合法 JSON」；env 里不是字符串的值会点名报出。
-
 ## [0.24.3] - 2026-12-26
 ### 变更
 - 发布脚本维护稳定指针：`script/publish-mcp.py` 发布成功后把 `~/.local/jumpserver-mgmt-runtime/current` 原子换靶到新目录。
