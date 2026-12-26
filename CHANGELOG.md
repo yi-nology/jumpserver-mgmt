@@ -5,8 +5,27 @@
 ## [Unreleased]
 
 ### 变更
+- 发布脚本维护稳定指针：`script/publish-mcp.py` 发布成功后把 `~/.local/jumpserver-mgmt-runtime/current` 原子换靶到新目录。
+  连接文件（MCP 配置、插件缓存）指向 `current/jumpserver-mgmt` 即可，发版后不用逐份改，重启会话就是新版；
+  指向时间戳目录 = 钉死那一版。清理旧目录改为保护**任何已知连接文件仍指向的目录**与 `current` 的靶子
+  （此前只保护 `~/.minimax/mcp.json` 指着的那一份：插件缓存里钉着旧目录的连接三次发版后被连根清掉，
+  下一次启动就是 `spawn … ENOENT`、工具凭空消失），且 `current` 不再被当成一个版本参与「最近几份」计数；
+  MCP 配置读不到 / 不是 JSON、或任一已知连接文件读不了时整轮不清理（判不出来就往安全的一边）。
+- 文档：`docs/CONFIGURATION.md` §8.1 新增「连接文件钉什么：按版本的使用策略」
+  （跟随 `current` / 钉住某一版 / MiMo 版本目录 / PATH / HTTP 面）；`AGENTS.md` 铁律 1、
+  `docs/DEVELOPMENT.md`、`skills/jumpserver-ops/SKILL.md` §3/§6、`integrations/README.md` 与各客户端 README 的
+  「改源码 ≠ 生效」与 `--binary` 用法随之更新。
 
 ### 新增
+- `python3 script/publish-mcp.py --status`：列出 `current` 指向哪、每份已知连接文件钉的版本、指向的二进制还在不在
+  （有 MISSING ⇒ 退出码 1）；`--point <时间戳>`：把 `current` 指到已有目录（回滚 / 首次采用，不重新发布）。
+- 独立审阅后的加固（与执行面同构）：`--status` 认得 argv 数组形的 `command`（MiMo）与经别名软链指进来的条目
+  （标 `via alias`）；相对路径的 `command` 报「?」而不是假 MISSING；`JMS_RUNTIME_ROOT` 带尾斜杠不再跨服务误认；
+  新二进制起不来时不再打印「把配置指向它」；换靶中途失败旧靶仍在、残留的临时软链顺手清掉；
+  清理只碰时间戳形状的目录（原版没有这层保护）；同一秒内发两次不再落进同一个目录（原先第二份会原地覆盖第一份）。
+- `script/test_publish_mcp.py`：发布脚本的回归测试（26 例，与执行面逐字节同构，13 条变异全杀）——
+  「有人指着的目录不删（含经别名软链、argv 数组形 command、转义斜杠）」「`current` 与非时间戳形状的目录不参与计数、不被删」
+  「任一连接文件读不了就整轮不清理」「换靶中途失败旧靶仍在」「新二进制起不来不教人接线」「同名目录已存在就等新名字」等。
 
 ### 修复
 
