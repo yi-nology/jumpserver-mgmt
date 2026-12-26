@@ -174,12 +174,12 @@ jumpserver-exec --doctor      # 执行面：接线 + 真实 koko 登录验证
 1. **一切写操作都要 `confirm=true`。** 不可逆的（删资产、删授权、改密码）在
    description 里写明了后果，不要为了少一轮交互就绕过。
 2. **改源码 ≠ 生效。** 完整链路：
-   `./script/build.sh` → `python3 script/publish-mcp.py` → **重启会话**（在对应服务仓根目录跑）。
-   连接文件指向稳定指针 `…-runtime/current/<bin>` 的，发版后不用改；`python3 script/publish-mcp.py --status`
+   `./script/build.sh` → `./bin/jumpserver-mgmt runtime publish` → **重启会话**（在对应服务仓根目录跑）。
+   连接文件指向稳定指针 `…-runtime/current/<bin>` 的，发版后不用改；`./bin/jumpserver-mgmt runtime status`
    能看出哪份连接文件还钉在旧版、指向的二进制还在不在。
 3. **命令以资产账号身份执行，不提权。** 要 root 自己写 `sudo -n`。
 4. **不要原地覆盖二进制。** 沙箱按路径执行策略，覆盖已存在路径的二进制会被 SIGKILL
-   （exit 137、无 stderr）。`publish-mcp.py` 已经进新的时间戳目录，别自己写 `cp`。
+   （exit 137、无 stderr）。`runtime publish` 已经进新的时间戳目录，别自己写 `cp`。
 5. **高危操作用委派凭据。** `jms_delegation_call` 一次性、绑定、60 秒过期，
    适合删除、改权限这类不想长期可达的操作。委派**不额外授权**，走正常 RBAC。
 6. **`err` 不一定是故障。** 路由器/网关只有 80/443 时，连通性 `err` 就是对的 ——
@@ -217,8 +217,8 @@ jumpserver-exec --doctor      # 执行面：接线 + 真实 koko 登录验证
 ```bash
 cd /path/to/jumpserver-mgmt   # 改执行面则 cd /path/to/jumpserver-exec
 ./script/build.sh               # 编译 + 单测
-python3 script/publish-mcp.py            # 发布到新的时间戳运行时目录，并把 current 换靶过去
-python3 script/publish-mcp.py --status   # 连接文件指着 current、没有 MISSING
+./bin/jumpserver-mgmt runtime publish     # 发布到新的时间戳运行时目录，并把 current 换靶过去（子命令，无需 Python）
+./bin/jumpserver-mgmt runtime status      # 连接文件指着 current、没有 MISSING
 # 然后重启会话
 ```
 

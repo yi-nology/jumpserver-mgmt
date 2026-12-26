@@ -22,6 +22,7 @@ import (
 
 	"github.com/yi-nology/jumpserver-mgmt/cmd/doctor"
 	"github.com/yi-nology/jumpserver-mgmt/cmd/integrations"
+	"github.com/yi-nology/jumpserver-mgmt/cmd/runtime"
 	"github.com/yi-nology/jumpserver-mgmt/cmd/tools"
 )
 
@@ -47,6 +48,7 @@ func dispatch() {
 				Aliases: []string{"--doctor", "-doctor"}, Run: doctor.Run},
 			{Name: "tools", Summary: "列出工具目录：名字、风险、确认要求", Run: toolsRun},
 			{Name: "integrations", Summary: "接入 AI 客户端：install / build / octop（无需 Python）", Run: integrations.Run},
+			{Name: "runtime", Summary: "发布到运行时目录、维护稳定指针 current：publish / status / point（无需 Python）", Run: runtime.Run},
 		},
 	}
 	code := app.Run(context.Background(), os.Args[1:], os.Stdout, os.Stderr)

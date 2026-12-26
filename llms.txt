@@ -6,7 +6,7 @@
 
 - module: `github.com/yi-nology/jumpserver-mgmt`
 - version: `v0.24.3`
-- binary: `jumpserver-mgmt`（子命令：`serve` / `doctor` / `tools` / `version`）
+- binary: `jumpserver-mgmt`（子命令：`serve` / `doctor` / `tools` / `integrations` / `runtime` / `version`）
 - MCP server 名: `jumpserver`，工具前缀 `jms_*`，共 102 个工具（97 个核心 + 5 个 5.3.0+ 门控）
 - Go: 1.27.x
 - 共用底座: `github.com/yi-nology/jumpserver-kit` v0.23.2
@@ -38,6 +38,12 @@
 - 委派（仅 v5）: `JMS_DELEGATION_SECRET`（推荐 `~/.config/jumpserver-mgmt/delegation.key`，0600）、`JMS_DELEGATION_USER_ID`（默认查 `username=ai`）、`JMS_DELEGATION_ORG_ID`（默认 `DEFAULT`）。
 - **SSH 公钥**：只用于 koko(2222) 终端登录（执行面 `JMS_KOKO_USER` + `JMS_KOKO_KEY`，只接 ssh-rsa），**不是** REST 凭据；两版都登记在 SSHKey 表（`jms_user_sshkey_add` 或 UI 个人设置 → SSH 公钥），`User.public_key` 字段 koko 不认。
 - 本服务不消费的 JumpServer 认证方式：AccessKey / API Key（AK/SK 签名）、OAuth2 / AccessToken、Session。
+
+## 本机运行时（从源码构建时）
+
+- `jumpserver-mgmt runtime publish`（子命令，无需 Python）: 发布到 `~/.local/jumpserver-mgmt-runtime/<时间戳>/`，起得来才把稳定指针 `current` 换靶到新目录，再清理没人指向的旧副本。
+- 连接文件（MCP 配置 / 插件缓存）指向 `~/.local/jumpserver-mgmt-runtime/current/jumpserver-mgmt`: 发版后不用改，重启会话即新版；指向时间戳目录 = 钉死那一版。
+- `./bin/jumpserver-mgmt runtime status`: 每份连接文件钉的版本与存活（有 MISSING ⇒ 退出码 1）；`runtime point <时间戳>`: 回滚 / 首次采用。
 
 ## 文档
 

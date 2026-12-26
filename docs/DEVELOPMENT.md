@@ -24,9 +24,9 @@ go test ./...                        # 只跑测试
 gofmt -l .                           # 格式化检查（应无输出）
 go vet ./...                         # 静态检查
 ./script/gen-idl.sh                  # 从 idl/ 重新生成契约模型（改了 thrift 才需要）
-./script/publish-mcp.py              # 发布到运行时目录 + 把 current 换靶到新目录
-./script/publish-mcp.py --status     # 每份连接文件钉的版本、指向的二进制还在不在
-python3 script/test_publish_mcp.py   # 发布脚本的回归测试（清理不删有人指着的目录 / current）
+./bin/jumpserver-mgmt runtime publish     # 发布到运行时目录 + 把 current 换靶到新目录（子命令，无需 Python）
+./bin/jumpserver-mgmt runtime status      # 每份连接文件钉的版本、指向的二进制还在不在
+go test ./cmd/runtime/                    # 子命令层；发布逻辑本身的测试在底座（kit 的 pkg/integrations）
 ./script/bootstrap.sh                # 起一个 stdio 进程，手工看它起不起来
 ./script/verify-mcp-launch.py        # 启动校验（真的起一个进程打一次）
 ./script/check-skill-drift.sh        # 检查 skills/ 里的工具名与代码注册的是否一致
@@ -40,16 +40,16 @@ python3 script/test_publish_mcp.py   # 发布脚本的回归测试（清理不�
 ⚠️ **改源码 ≠ 生效。** 完整链路：
 
 ```
-改代码 → ./script/build.sh → python3 script/publish-mcp.py → 重启会话
+改代码 → ./script/build.sh → ./bin/jumpserver-mgmt runtime publish → 重启会话
 ```
 
 ```bash
-python3 script/publish-mcp.py
+./bin/jumpserver-mgmt runtime publish
 ```
 
 它把二进制发布到新的时间戳目录，确认起得来，再把稳定指针
 `~/.local/jumpserver-mgmt-runtime/current` 换靶过去，最后清理没人指向的旧目录。
-**连接文件指向 `current` 的，发版后不用改。** `python3 script/publish-mcp.py --status`
+**连接文件指向 `current` 的，发版后不用改。** `./bin/jumpserver-mgmt runtime status`
 列出每份连接文件钉的是哪一版 —— 还指着**时间戳目录**的不会自己变，
 「真调」调到的就是**旧二进制**，而你会以为是新代码坏了。每种连接文件该指向什么，见
 [`CONFIGURATION.md`](CONFIGURATION.md) §8.1。
@@ -60,7 +60,7 @@ python3 script/publish-mcp.py
 |---|---|---|
 | 仓库源码目录 | **源码**，唯一真相 | 你 / AI 迭代 |
 | `./bin/` | **构建产物** | `script/build.sh` |
-| `~/.local/jumpserver-mgmt-runtime/<stamp>/` | **运行时二进制**，一份一个版本；`current` 软链指向最新那份 | `script/publish-mcp.py` |
+| `~/.local/jumpserver-mgmt-runtime/<stamp>/` | **运行时二进制**，一份一个版本；`current` 软链指向最新那份 | `jumpserver-mgmt runtime publish` |
 | MCP 连接文件 | **接线**：`command` 指向 `…-runtime/current/jumpserver-mgmt` + 环境变量 | 一次性写好，之后不用动 |
 
 ## 4. 改一个工具的完整流程
@@ -95,7 +95,7 @@ python3 script/publish-mcp.py
 | 契约 | 契约类型必须真被产出（`biz/model/jmsms/contract_test.go`）；答案本身必须是契约类型 |
 | 分层 | 底座不得依赖任何服务；不得 import 执行面；IDL/包/模型三名对齐（`internal/arch/`） |
 | 自检 | `./bin/jumpserver-mgmt --doctor` 退出码 0 |
-| 发布脚本 | 改了 `script/publish-mcp.py` ⇒ `python3 script/test_publish_mcp.py` 全绿（清理会删目录，那几条「有人指着的目录不删」靠它钉住） |
+| 发布逻辑 | 改了底座 `pkg/integrations` 的发布逻辑 ⇒ kit 的 `go test ./pkg/integrations/` 全绿（清理会删目录，那几条「有人指着的目录不删」靠它钉住）；改了 `cmd/runtime/` ⇒ `go test ./cmd/runtime/` |
 | 真调 | 改了输出形状一定要**真调一次**（读工具对真堡垒机，写工具对假堡垒机）—— schema 校验只在答案被返回时才跑 |
 
 ⚠️ **别把「编译过」说成「已完成」。** 汇报时给出：编译结果、测试结果、工具数变化、
@@ -111,8 +111,8 @@ python3 script/publish-mcp.py
 | 脚本 | 干什么 |
 |---|---|
 | `script/build.sh` | 编译 + 全量测试 |
-| `script/publish-mcp.py` | 发布到运行时目录并把 `current` 换靶；`--status` 查连接文件、`--point <时间戳>` 回滚 |
-| `script/test_publish_mcp.py` | 上一条的回归测试（不在 `go test` 里；改了 `publish-mcp.py` 就要跑） |
+| `cmd/runtime/` | `runtime` 子命令的旗标与退出码：`publish` 发布并把 `current` 换靶、`status` 查连接文件、`point <时间戳>` 回滚（实现在底座 `pkg/integrations`，无需 Python） |
+| `../jumpserver-kit/pkg/integrations/` | 上一行的实现与它的回归测试（在 kit 的 `go test` 里：清理不删有人指着的目录 / current 换靶 / 连接文件迁移 / 启动自检） |
 | `script/verify-mcp-launch.py` | 启动校验（真的起一个进程打一次） |
 | `script/bootstrap.sh` | 手工起一个 stdio 进程 |
 | `script/check-skill-drift.sh` | skills/ 里的工具名 vs 代码注册的工具 |
@@ -142,7 +142,7 @@ python3 script/publish-mcp.py
 | 覆盖已存在的路径 | ❌ 被杀 |
 | `rm` 后再 `cp` 同一路径 | ❌ 仍然被杀 |
 
-⇒ 所以发布一律进**新的时间戳目录**（`publish-mcp.py` 已经这么做了），别自己写 `cp` 覆盖。
+⇒ 所以发布一律进**新的时间戳目录**（`runtime publish` 已经这么做了），别自己写 `cp` 覆盖。
 `current` 只是一个换靶的软链 —— 它不覆盖任何二进制，新版本永远是新目录里的新文件。
 
 ### 7.2 Go module cache 被清空
