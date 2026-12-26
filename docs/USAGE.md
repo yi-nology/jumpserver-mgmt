@@ -1,6 +1,6 @@
 # JumpServer 管理面 MCP 服务使用指南（按 JumpServer 版本）
 
-> 适用版本：`jumpserver-mgmt` **v0.24.2**（底座 `jumpserver-kit` v0.23.2）。
+> 适用版本：`jumpserver-mgmt` **v0.24.3**（底座 `jumpserver-kit` v0.23.2）。
 > MCP 服务器名 `jumpserver`，工具前缀 `jms_*`，共 **102 个工具**。
 > 接线 / 环境变量 / 故障对照见 [`CONFIGURATION.md`](CONFIGURATION.md)；
 > 源码级差异与实测记录见 [`../skills/jumpserver-ops/references/version-compat.md`](../skills/jumpserver-ops/references/version-compat.md)。
