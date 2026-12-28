@@ -846,11 +846,11 @@ func DoctorWithTrail(ctx context.Context, c *repository.Client, verbose bool, tr
 	}
 	// Who the delegation credential acts as decides which account the
 	// single-use credential can act for, so it is worth stating out loud.
-	if c.DelegationUserID != "" {
-		name := c.DelegationUserID
+	if delegatedUser, _ := c.DelegationIdentity(); delegatedUser != "" {
+		name := delegatedUser
 		if rows, err := c.List(ctx, jmsapi.ResUsers); err == nil {
 			for _, u := range rows {
-				if jmsapi.Str(u["id"]) == c.DelegationUserID {
+				if jmsapi.Str(u["id"]) == delegatedUser {
 					name = jmsapi.Str(u["username"])
 					break
 				}

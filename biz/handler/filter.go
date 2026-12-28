@@ -443,7 +443,7 @@ func RegisterCommandGuard(r *reg.Registry, c *repository.Client) {
 			}
 			UserID = id
 		} else {
-			UserID = c.DelegationUserID
+			UserID, _ = c.DelegationIdentity()
 		}
 
 		// The list endpoint returns null for every related object, so each

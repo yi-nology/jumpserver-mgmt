@@ -59,16 +59,43 @@ const (
 // two types would be two chances to spell the binding differently.
 type DelegationCall = jmsapi.DelegationCall
 
-// config assembles this client's delegation settings into the shared shape.
+// config returns a copy of this client's ONE delegation config.
+//
+// The copy shares the identity holder with every other copy, so the lookup
+// happens once and the holder's own lock is what serialises concurrent
+// calls. Rebuilding the config per call (the old behaviour) threw that away:
+// the holder was nil every time, every call queried the bastion again, and
+// the resolved ids were written back to the client's fields without a lock
+// (#41).
+//
+// The exported fields are still read on each call: a caller (and the tests)
+// may set them after construction, and explicit values still win over a
+// remembered identity.
 func (c *Client) config() jmsapi.DelegationConfig {
-	return jmsapi.DelegationConfig{
-		Secret:   c.DelegationSecret,
-		KeyID:    c.DelegationKeyID,
-		Issuer:   c.DelegationIssuer,
-		Audience: c.DelegationAudience,
-		OrgID:    c.DelegationOrgID,
-		UserID:   c.DelegationUserID,
+	c.delegationMu.Lock()
+	defer c.delegationMu.Unlock()
+	if c.delegationCfg == nil {
+		c.delegationCfg = jmsapi.NewDelegationConfig(c.DelegationSecret, c.DelegationUserID, c.DelegationOrgID)
 	}
+	c.delegationCfg.Secret = c.DelegationSecret
+	c.delegationCfg.KeyID = c.DelegationKeyID
+	c.delegationCfg.Issuer = c.DelegationIssuer
+	c.delegationCfg.Audience = c.DelegationAudience
+	c.delegationCfg.UserID = c.DelegationUserID
+	c.delegationCfg.OrgID = c.DelegationOrgID
+	return *c.delegationCfg
+}
+
+// DelegationIdentity returns the user and org a delegated credential acts as:
+// the explicitly configured ids when present, otherwise the ones resolved from
+// the bastion and remembered in the shared holder.
+//
+// ⚠️ Handlers must read the identity HERE, not from the exported fields:
+// resolution stores into the shared holder (which is locked) rather than
+// writing the fields back (which would race with every concurrent reader).
+func (c *Client) DelegationIdentity() (userID, orgID string) {
+	userID, orgID, _ = c.config().Identity()
+	return userID, orgID
 }
 
 // DelegationConfigured reports whether this process is configured for the
@@ -84,18 +111,14 @@ func (c *Client) DelegationConfigured() (bool, string) {
 }
 
 // EnsureDelegationIdentity fills in the user and org the credential acts as.
+//
+// The resolved ids land in the shared identity holder (jmsapi locks it); they
+// are NOT written back to the client's exported fields — doing that was the
+// unserialised write every concurrent reader raced with (#41). Read them via
+// DelegationIdentity.
 func (c *Client) EnsureDelegationIdentity(ctx context.Context) error {
 	cfg := c.config()
-	if err := c.Client.EnsureDelegationIdentityAs(ctx, &cfg, "ai"); err != nil {
-		return err
-	}
-	// The resolved ids are read back from the shared holder rather than
-	// from the config's own fields: those fields are what several sessions
-	// share, and writing them from here is the race the holder prevents.
-	userID, orgID, _ := cfg.Identity()
-	c.DelegationUserID = userID
-	c.DelegationOrgID = orgID
-	return nil
+	return c.Client.EnsureDelegationIdentityAs(ctx, &cfg, "ai")
 }
 
 // MintDelegation produces the `payload.signature` token for one call.

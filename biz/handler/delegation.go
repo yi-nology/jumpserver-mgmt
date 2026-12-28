@@ -11,8 +11,11 @@ package handler
 import (
 	"context"
 	"encoding/json"
-	"github.com/yi-nology/jumpserver-kit/model/jms"
+	"fmt"
+	"net/url"
 	"strings"
+
+	"github.com/yi-nology/jumpserver-kit/model/jms"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/yi-nology/jumpserver-kit/pkg/jmsapi"
@@ -44,11 +47,12 @@ func RegisterDelegationTools(r *reg.Registry, c *repository.Client) {
 			_ = c.EnsureDelegationIdentity(ctx)
 		}
 		ok, why := c.DelegationConfigured()
+		userID, orgID := c.DelegationIdentity()
 		res := &jmsms.DelegationStatus{
 			Configured: ok && hasScheme,
 			BaseURL:    jms.Opt(c.BaseURL),
-			UserID:     jms.Opt(c.DelegationUserID),
-			OrgID:      jms.Opt(c.DelegationOrgID),
+			UserID:     jms.Opt(userID),
+			OrgID:      jms.Opt(orgID),
 			KeyID:      jms.Opt(c.DelegationKeyID),
 		}
 		if state == jmsapi.CapabilityAbsent {
@@ -79,8 +83,8 @@ func RegisterDelegationTools(r *reg.Registry, c *repository.Client) {
 	})
 
 	type callArgs struct {
-		Method      string `json:"method" jsonschema:"HTTP method, e.g. GET / POST / PATCH / DELETE"`
-		Path        string `json:"path" jsonschema:"API path under /api/v1, e.g. /assets/assets/"`
+		Method      string `json:"method" jsonschema:"HTTP method: one of GET, HEAD, OPTIONS, POST, PUT, PATCH, DELETE"`
+		Path        string `json:"path" jsonschema:"API path under /api/v1, e.g. /assets/assets/; must not contain '..' segments, backslashes, control characters or a scheme/host"`
 		Query       string `json:"query,omitempty" jsonschema:"query string without the leading '?'"`
 		Body        string `json:"body,omitempty" jsonschema:"JSON request body as a string"`
 		OperationID string `json:"operation_id,omitempty" jsonschema:"label for the audit trail, e.g. assets.view_asset (core only checks header/token agreement)"`
@@ -99,6 +103,14 @@ func RegisterDelegationTools(r *reg.Registry, c *repository.Client) {
 		path := strings.TrimSpace(args.Path)
 		if method == "" || path == "" {
 			return render.Failf("both method and path are required")
+		}
+		// The credential is minted for whatever this request says, so the
+		// request itself is bounded first: a closed method allowlist, and a
+		// path that stays inside /api/v1 (#36). This runs before anything is
+		// sent — and before the confirm gate — so an invalid request never
+		// burns a single-use credential.
+		if err := validateDelegationRequest(method, path); err != nil {
+			return render.Failf("%v", err)
 		}
 		// The method is the caller's choice, so the method decides whether
 		// this call changes anything. A read needs no confirmation; a write
@@ -234,13 +246,11 @@ func RegisterDelegationTools(r *reg.Registry, c *repository.Client) {
 			return render.Failf("delegation is not configured: %s. Run jms_delegation_status for how to set it up", why)
 		}
 		op := repository.StrDefault("assets.view_asset", args.OperationID)
-		ids, meta, err := c.ResolveAssets(ctx, []string{"node-071"})
-		if err != nil {
-			return render.Failf("%v", err)
-		}
-		_ = ids
-		_ = meta
 
+		// No particular asset is looked up first: the probe lists assets with
+		// the delegated credential directly, so it works on any deployment
+		// (it used to resolve a hard-coded "node-071" and threw the answer
+		// away — on any other bastion the probe simply failed, #43).
 		base := repository.DelegationCall{Method: "GET", Path: jmsapi.DelegationPath(jmsapi.ResAssets),
 			Query: "page_size=1", OperationID: op}
 
@@ -300,9 +310,10 @@ func RegisterDelegationTools(r *reg.Registry, c *repository.Client) {
 			Status: jms.OptInt32(int32(st2)),
 		})
 
+		probeUser, probeOrg := c.DelegationIdentity()
 		res := &jmsms.DelegationProbe{
-			UserID: jms.Opt(c.DelegationUserID),
-			OrgID:  jms.Opt(c.DelegationOrgID),
+			UserID: jms.Opt(probeUser),
+			OrgID:  jms.Opt(probeOrg),
 			Checks: out,
 			Note: jms.Opt("'valid' and 'second_fresh_credential' must be 2xx; every other case must be " +
 				"401 with core naming WHICH binding failed. Distinct messages are the evidence " +
@@ -310,4 +321,79 @@ func RegisterDelegationTools(r *reg.Registry, c *repository.Client) {
 		}
 		return render.Text(res)
 	})
+}
+
+// delegationAllowedMethods is the closed set of HTTP methods a delegation
+// call may use.
+//
+// The credential signs whatever method it was minted for, so leaving the
+// method open let a caller send TRACE/CONNECT (and any extension method)
+// with confirm=true straight through (#36). Only the standard REST methods
+// the JumpServer API is built from are accepted.
+var delegationAllowedMethods = map[string]struct{}{
+	"GET":     {},
+	"HEAD":    {},
+	"OPTIONS": {},
+	"POST":    {},
+	"PUT":     {},
+	"PATCH":   {},
+	"DELETE":  {},
+}
+
+// validateDelegationRequest checks the caller-supplied method and path before
+// a credential is minted for them.
+func validateDelegationRequest(method, path string) error {
+	if _, ok := delegationAllowedMethods[method]; !ok {
+		return fmt.Errorf("method %q is not allowed: use one of GET, HEAD, OPTIONS, POST, PUT, PATCH, DELETE", method)
+	}
+	return validateDelegationPath(path)
+}
+
+// validateDelegationPath keeps the request inside the /api/v1 namespace.
+//
+// The signed path and the path Django resolves are the same string only when
+// the string cannot walk: jmsapi.APIPath only prepends "/api/v1", so
+// "/../../admin/secret" became "/api/v1/../../admin/secret" and escaped the
+// namespace (#36). A path is rejected when it:
+//
+//   - contains a backslash (some servers treat it as a separator);
+//   - contains a control character;
+//   - looks like a scheme or a host ("://" or a leading "//");
+//   - contains a "." or ".." segment — raw, or after percent-decoding
+//     (Django resolves the DECODED path, so "%2e%2e" is ".." there);
+//   - carries a percent-encoding that decodes to a path separator.
+func validateDelegationPath(path string) error {
+	if path == "" {
+		return fmt.Errorf("invalid path %q: path is required", path)
+	}
+	if strings.Contains(path, "\\") {
+		return fmt.Errorf("invalid path %q: must not contain a backslash", path)
+	}
+	for _, r := range path {
+		if r < 0x20 || r == 0x7f {
+			return fmt.Errorf("invalid path %q: must not contain control characters", path)
+		}
+	}
+	if strings.Contains(path, "://") || strings.HasPrefix(path, "//") {
+		return fmt.Errorf("invalid path %q: must be a path under /api/v1, not a scheme or host", path)
+	}
+	if strings.ContainsAny(path, "?#") {
+		return fmt.Errorf("invalid path %q: path must not carry a query string or fragment; use the query argument", path)
+	}
+	for _, seg := range strings.Split(path, "/") {
+		if seg == "" {
+			continue
+		}
+		decoded, err := url.PathUnescape(seg)
+		if err != nil {
+			return fmt.Errorf("invalid path %q: segment %q has an invalid percent-encoding", path, seg)
+		}
+		if decoded == "." || decoded == ".." {
+			return fmt.Errorf("invalid path %q: must not contain '.' or '..' segments", path)
+		}
+		if strings.ContainsAny(decoded, "/\\") {
+			return fmt.Errorf("invalid path %q: segment %q decodes to a path separator", path, seg)
+		}
+	}
+	return nil
 }

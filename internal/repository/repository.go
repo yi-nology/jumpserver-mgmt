@@ -19,6 +19,7 @@ package repository
 
 import (
 	"net/http"
+	"sync"
 
 	"github.com/yi-nology/jumpserver-kit/pkg/jmsapi"
 	"github.com/yi-nology/jumpserver-mgmt/internal/config"
@@ -46,6 +47,16 @@ type Client struct {
 	DelegationAudience string
 	DelegationUserID   string
 	DelegationOrgID    string
+
+	// delegationMu guards delegationCfg, the ONE config every call copies.
+	//
+	// jmsapi.DelegationConfig shares a locked identity holder across copies,
+	// and that only prevents the race if every copy comes from the SAME
+	// config. Rebuilding one per call (with a nil holder) made every call
+	// look the identity up again and write the fields below without a lock
+	// (#41), so the client keeps one config and copies it.
+	delegationMu  sync.Mutex
+	delegationCfg *jmsapi.DelegationConfig
 }
 
 // New builds a client from the configuration.
