@@ -111,9 +111,15 @@ func validateSelector(field string, s *jmsms.ACLSelector) error {
 // this is the REQUEST body, which is the bastion's own shape and stays a
 // map on purpose. The name says "wire" so nobody mistakes it for an answer.
 func aclAttrWire(a *jmsms.ACLAttr) map[string]any {
+	// An omitted match means "exact" on the bastion; sending "" is a 400
+	// waiting to happen (#53).
+	match := strings.TrimSpace(jmsapi.Str(a.Match))
+	if match == "" {
+		match = "exact"
+	}
 	return map[string]any{
 		"name":  jmsapi.Str(a.Name),
-		"match": jmsapi.Str(a.Match),
+		"match": match,
 		"value": jmsapi.Str(a.Value),
 	}
 }

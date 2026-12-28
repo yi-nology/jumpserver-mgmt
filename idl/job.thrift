@@ -184,6 +184,8 @@ struct JobAudit {
   /** 有多少条执行没记下命令。 */
   11: optional i32 without_command,
   12: optional string note,
+  /** 仍在运行（is_finished=false）的执行有几次。它们不计入 failed（#51）。 */
+  13: optional i32 running,
 }
 
 /**

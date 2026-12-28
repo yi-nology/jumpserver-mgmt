@@ -132,8 +132,10 @@ struct SessionReplay {
   /** 录像里有没有命令。 */
   11: optional bool has_command,
   12: optional i32 command_amount,
-  /** 录像文件多大。 */
-  13: optional i32 replay_size,
+  /**
+   * 录像文件多大（字节）。i64：单会话录像可超过 2 GiB，i32 会溢出成负数（#53）。
+   */
+  13: optional i64 replay_size,
   /** 抽出来的终端文本。 */
   14: optional string terminal_text,
   15: optional i32 terminal_text_chars,

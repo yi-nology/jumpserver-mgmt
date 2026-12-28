@@ -756,20 +756,32 @@ func RegisterLabelRoleTools(r *reg.Registry, c *repository.Client) {
 		// `pId` of its parent node, with no nested `children`. Rebuilding the
 		// path from pId is what turns "view_account" into
 		// "accounts.asset/view_account".
-		byP := map[string]string{}
+		// id -> row: pId is the parent's ID, not its title (#53). The old
+		// title -> pId map only worked when a node's id equalled its title.
+		byID := map[string]map[string]any{}
 		for _, m := range rows {
-			if t := jmsapi.Str(m["title"]); t != "" {
-				byP[t] = jmsapi.Str(m["pId"])
+			if id := jmsapi.Str(m["id"]); id != "" {
+				byID[id] = m
 			}
 		}
-		full := func(title string) string {
-			path := title
+		full := func(m map[string]any) string {
+			path := jmsapi.Str(m["title"])
+			cur := m
 			for range 8 {
-				parent, ok := byP[path]
-				if !ok || parent == "" || parent == path {
+				pid := jmsapi.Str(cur["pId"])
+				if pid == "" || pid == jmsapi.Str(cur["id"]) {
 					break
 				}
-				path = parent + "/" + path
+				parent, ok := byID[pid]
+				if !ok {
+					break
+				}
+				pt := jmsapi.Str(parent["title"])
+				if pt == "" {
+					break
+				}
+				path = pt + "/" + path
+				cur = parent
 			}
 			// Every permission hangs off a synthetic $ROOT$ node. Keeping it
 			// would make each path read "$ROOT$/accounts.asset/view_account",
@@ -792,11 +804,10 @@ func RegisterLabelRoleTools(r *reg.Registry, c *repository.Client) {
 		// correction as jms_accounts_list).
 		paths := []string{}
 		for _, m := range rows {
-			t := jmsapi.Str(m["title"])
-			if t == "" {
+			if jmsapi.Str(m["title"]) == "" {
 				continue
 			}
-			if p := full(t); p != "" {
+			if p := full(m); p != "" {
 				paths = append(paths, p)
 			}
 		}

@@ -406,18 +406,25 @@ func RegisterJobAuditTool(r *reg.Registry, c *repository.Client) {
 		// survives the limit: reporting "failed: 2" when ten runs failed
 		// because the caller asked for two rows is the same kind of lie as
 		// reporting a truncated count as the real one.
-		succeeded, failedCount := 0, 0
+		// An execution that has not finished is RUNNING, not failed (#51):
+		// is_finished=false + is_success=false is what every in-flight run
+		// looks like, and counting it as a failure reported work that may
+		// still succeed as broken.
+		succeeded, failedCount, running := 0, 0, 0
 		for _, e := range picked {
-			if e.success {
+			switch {
+			case e.success:
 				succeeded++
-			} else {
+			case !e.finished:
+				running++
+			default:
 				failedCount++
 			}
 		}
 		if args.OnlyFailed {
 			kept := picked[:0]
 			for _, e := range picked {
-				if !e.success {
+				if e.finished && !e.success {
 					kept = append(kept, e)
 				}
 			}
@@ -447,7 +454,7 @@ func RegisterJobAuditTool(r *reg.Registry, c *repository.Client) {
 				Started:  jms.Opt(e.started),
 				Ended:    jms.Opt(e.ended),
 			}
-			if !e.success {
+			if e.finished && !e.success {
 				failed = append(failed, entry)
 			}
 			// The per-host outcome lives on the operational side and is
@@ -477,6 +484,7 @@ func RegisterJobAuditTool(r *reg.Registry, c *repository.Client) {
 			Truncated:         len(out) < total,
 			Succeeded:         int32(succeeded),
 			Failed:            int32(failedCount),
+			Running:           jms.OptInt32(int32(running)),
 			WithoutHostDetail: jms.OptInt32(int32(unlinked)),
 			WithoutCommand:    jms.OptInt32(int32(empty)),
 			Executions:        out,

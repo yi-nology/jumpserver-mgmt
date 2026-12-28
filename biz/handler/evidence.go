@@ -31,6 +31,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/yi-nology/jumpserver-kit/pkg/textx"
 	"github.com/yi-nology/jumpserver-mgmt/internal/service"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -58,6 +59,7 @@ func RegisterEvidenceTools(r *reg.Registry, c *repository.Client) {
 		Limit     int    `json:"limit,omitempty" jsonschema:"how many sessions to report (default 5, max 20)"`
 		PerSess   int    `json:"commands_per_session,omitempty" jsonschema:"how many command rows per session (default 20, max 100)"`
 		Replay    bool   `json:"include_replay,omitempty" jsonschema:"also fetch the recording text for sessions that have no command rows"`
+		ReplayAll bool   `json:"replay_all,omitempty" jsonschema:"also fetch the recording text for sessions that DO have command rows (default false; recordings are large)"`
 		ReplayLen int    `json:"replay_chars,omitempty" jsonschema:"cap the recording text per session (default 2000)"`
 	}
 	reg.Add(r, &mcp.Tool{
@@ -228,9 +230,12 @@ func RegisterEvidenceTools(r *reg.Registry, c *repository.Client) {
 				})
 			}
 			// The recording is the fallback for a session the command log did
-			// not capture. It is only worth pulling when there is no command
-			// trail, or when the caller asked for it explicitly.
-			if args.Replay && s["has_replay"] == true {
+			// not capture: a session with command rows already has its trail,
+			// and a session past the limit is dropped below. Downloading
+			// either was an unbounded pull of GB-sized archives whose answer
+			// was then thrown away (#45).
+			inTimeline := len(timeline) < limit
+			if inTimeline && args.Replay && s["has_replay"] == true && (len(cmds) == 0 || args.ReplayAll) {
 				text, rerr := c.DownloadReplayText(ctx, sid)
 				if rerr != nil {
 					entry.ReplayError = jms.Opt(rerr.Error())
@@ -240,7 +245,9 @@ func RegisterEvidenceTools(r *reg.Registry, c *repository.Client) {
 						entry.Redacted = jms.OptBool(true)
 					}
 					if len(text) > replayLen {
-						text = text[:replayLen] + "\n... (capped at replay_chars)"
+						// Cut on a rune boundary (#49): a byte slice split a
+						// multi-byte character and emitted U+FFFD.
+						text = textx.Trunc(text, replayLen, "\n... (capped at replay_chars)")
 					}
 					entry.ReplayText = jms.Opt(text)
 					replaysPulled++
@@ -249,7 +256,7 @@ func RegisterEvidenceTools(r *reg.Registry, c *repository.Client) {
 			// The timeline keeps the newest sessions only; the blind spots
 			// above were collected from the whole set, so the cap cannot bury
 			// exactly the sessions that need explaining.
-			if len(timeline) < limit {
+			if inTimeline {
 				timeline = append(timeline, *entry)
 			}
 		}

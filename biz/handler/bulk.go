@@ -284,15 +284,21 @@ func RegisterSecurityReview(r *reg.Registry, c *repository.Client) {
 		failByUser := map[string]int32{}
 		failTotal := int32(0)
 		for _, l := range logs {
-			ts, err := time.Parse("2006/01/02 15:04:05 -0700", jmsapi.Str(l["datetime"]))
-			if err == nil && ts.Before(cutoff) {
+			// The window and the status both have several shapes (#51): a
+			// single-layout parse failed on RFC 3339 rows and then SKIPPED the
+			// window, and a status that was not {"value": bool} defaulted to
+			// "success", counting failed logins as good ones.
+			ts, known := service.AuditTime(jmsapi.Str(l["datetime"]))
+			if !known || ts.Before(cutoff) {
+				// A row whose time cannot be read cannot be placed inside the
+				// window; counting it would claim a period we cannot verify.
 				continue
 			}
-			ok := true
-			if st, ok2 := l["status"].(map[string]any); ok2 {
-				if v, ok3 := st["value"].(bool); ok3 {
-					ok = v
-				}
+			ok, decided := service.LoginSucceeded(l)
+			if !decided {
+				// The row did not say whether the login succeeded; it must not
+				// be credited as one.
+				continue
 			}
 			ip := jmsapi.Str(l["ip"])
 			if ip == "" {
