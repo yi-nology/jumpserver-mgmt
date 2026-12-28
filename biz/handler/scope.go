@@ -209,6 +209,72 @@ func RegisterGroupTools(r *reg.Registry, c *repository.Client) {
 			}
 		}
 
+		// The group's LIST row carries users: null on the deployments in the
+		// field (measured: v5-api-traps §3) — the members only show on the
+		// group's DETAIL, and there as bare user ids (PrimaryKeyRelatedField).
+		// Reading only the list row answered every group with no members
+		// (#52), so a row without members is expanded from its detail, with
+		// the user ids resolved through the user list.
+		matchesSearch := func(g map[string]any) bool {
+			return args.Search == "" ||
+				strings.Contains(strings.ToLower(jmsapi.Str(g["name"])), strings.ToLower(args.Search))
+		}
+		membersOf := map[string][]string{}
+		needsDetail := false
+		for _, g := range rows {
+			if matchesSearch(g) && jmsapi.Str(g["id"]) != "" && len(jmsapi.AsSlice(g["users"])) == 0 {
+				needsDetail = true
+			}
+		}
+		if needsDetail {
+			idToName := map[string]string{}
+			if users, uerr := c.List(ctx, jmsapi.ResUsers); uerr == nil {
+				for _, u := range users {
+					label := jmsapi.Str(u["name"])
+					if label == "" {
+						label = jmsapi.Str(u["username"])
+					}
+					if id := jmsapi.Str(u["id"]); id != "" {
+						idToName[id] = label
+					}
+				}
+			}
+			for _, g := range rows {
+				if !matchesSearch(g) {
+					continue
+				}
+				id := jmsapi.Str(g["id"])
+				if id == "" || len(jmsapi.AsSlice(g["users"])) > 0 {
+					continue
+				}
+				var detail map[string]any
+				if err := c.Get(ctx, jmsapi.ResGroups, id, &detail); err != nil {
+					continue
+				}
+				for _, u := range jmsapi.AsSlice(detail["users"]) {
+					if m, ok := u.(map[string]any); ok {
+						label := jmsapi.Str(m["name"])
+						if label == "" {
+							label = jmsapi.Str(m["username"])
+						}
+						if label != "" {
+							membersOf[id] = append(membersOf[id], label)
+						}
+						continue
+					}
+					uid := jmsapi.Str(u)
+					if uid == "" {
+						continue
+					}
+					if label, ok := idToName[uid]; ok && label != "" {
+						membersOf[id] = append(membersOf[id], label)
+					} else {
+						membersOf[id] = append(membersOf[id], uid)
+					}
+				}
+			}
+		}
+
 		// filter → map → sort → truncate → count: render.ListSpec owns the
 		// order and the counting. The totals used to be computed against the
 		// UNFILTERED rows, so a search answered total as "how many groups
@@ -216,12 +282,9 @@ func RegisterGroupTools(r *reg.Registry, c *repository.Client) {
 		// sorted locally, and the endpoint's order is what callers read.
 		res := render.ListSpec[map[string]any, jmsms.UserGroupSummary]{
 			Rows: rows,
-			Keep: func(g map[string]any) bool {
-				name := jmsapi.Str(g["name"])
-				return args.Search == "" ||
-					strings.Contains(strings.ToLower(name), strings.ToLower(args.Search))
-			},
+			Keep: matchesSearch,
 			Map: func(g map[string]any) jmsms.UserGroupSummary {
+				id := jmsapi.Str(g["id"])
 				members := []string{}
 				for _, u := range jmsapi.AsSlice(g["users"]) {
 					if m, ok := u.(map[string]any); ok {
@@ -230,8 +293,10 @@ func RegisterGroupTools(r *reg.Registry, c *repository.Client) {
 						members = append(members, jmsapi.Str(u))
 					}
 				}
+				if len(members) == 0 {
+					members = append(members, membersOf[id]...)
+				}
 				slices.Sort(members)
-				id := jmsapi.Str(g["id"])
 				return jmsms.UserGroupSummary{
 					ID:            jmsapi.FieldStr(g["id"]),
 					Name:          jmsapi.FieldStr(g["name"]),

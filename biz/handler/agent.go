@@ -114,8 +114,12 @@ func (f *agentAssetFilter) match(s map[string]any) bool {
 	if f.ref == "" {
 		return true
 	}
-	return strings.EqualFold(jmsapi.Str(s["asset_name"]), f.ref) ||
-		strings.EqualFold(jmsapi.Str(s["asset_address"]), f.ref)
+	// f.ref was lowercased by resolveAgentAssetFilter, so fold the row's
+	// fields the same way -- and look at the id too: a deleted asset asked
+	// for by its UUID used to match nothing (#46).
+	return strings.ToLower(strings.TrimSpace(jmsapi.Str(s["asset_name"]))) == f.ref ||
+		strings.ToLower(strings.TrimSpace(jmsapi.Str(s["asset_address"]))) == f.ref ||
+		strings.EqualFold(jmsapi.Str(s["asset_id"]), f.ref)
 }
 
 // sinceDate reads a "since" argument once. An unreadable date is refused

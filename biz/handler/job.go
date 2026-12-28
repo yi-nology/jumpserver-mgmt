@@ -27,6 +27,10 @@ const maxAssetsPerRun = 20
 // caller's limit because it is the part the caller came for.
 const maxFailedList = 50
 
+// jobPollEvery is how long jms_job_run waits between two polls of the
+// execution record; a variable so tests can shorten it (#50).
+var jobPollEvery = 3 * time.Second
+
 func RegisterJobTools(r *reg.Registry, c *repository.Client) {
 	type jobRunArgs struct {
 		Assets  []string `json:"assets" jsonschema:"asset addresses, names or UUIDs to target, e.g. 198.51.100.11"`
@@ -142,8 +146,20 @@ func RegisterJobTools(r *reg.Registry, c *repository.Client) {
 				wait = 300
 			}
 			id := jmsapi.Str(resp["task_id"])
-			for waited := 0; waited < wait; waited += 3 {
-				time.Sleep(3 * time.Second)
+			// The wait honours ctx and the remaining budget (#50): the old
+			// bare 3s sleep ran past a wait=1 budget AND kept polling after
+			// the caller had gone away.
+			waitDur := time.Duration(wait) * time.Second
+			cancelled := false
+			for waited := time.Duration(0); waited < waitDur; waited += jobPollEvery {
+				sleep := jobPollEvery
+				if remaining := waitDur - waited; remaining < sleep {
+					sleep = remaining
+				}
+				if !waitCtx(ctx, sleep) {
+					cancelled = true
+					break
+				}
 				var ex map[string]any
 				if err := c.Get(ctx, jmsapi.ResJobExecutions, id, &ex); err != nil {
 					continue
@@ -156,7 +172,12 @@ func RegisterJobTools(r *reg.Registry, c *repository.Client) {
 					break
 				}
 			}
-			if plan.GetIsFinished() {
+			if cancelled {
+				// The job WAS started: keep the task_id and say why the
+				// answer stops here.
+				plan.Note = jms.Opt("stopped waiting because the call was cancelled (" + ctx.Err().Error() +
+					"); the job WAS started — poll jms_job_status with this task_id")
+			} else if plan.GetIsFinished() {
 				stdout := "the API returns no job stdout. Use jmsx_exec (jms-exec MCP) when the output matters."
 				// The note carries what the fields cannot: WHY there is no
 				// per-host outcome, and what "nothing ran" means for the

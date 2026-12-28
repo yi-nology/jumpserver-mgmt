@@ -113,6 +113,15 @@ func JudgeGrant(granted []string, assetAccounts []string) Grant {
 				"'没有可用的授权账号或终端协议'",
 		}
 	case Contains(granted, AllAccounts):
+		// "@ALL" names every account of the asset — which is nobody when
+		// the asset has no account at all: the login still fails with the
+		// same "没有可用的授权账号或终端协议" (#48).
+		if len(assetAccounts) == 0 {
+			return Grant{
+				Accounts: []string{},
+				Note:     "grants @ALL, but this asset has no accounts so login will still fail",
+			}
+		}
 		usable := append([]string{}, assetAccounts...)
 		slices.Sort(usable)
 		return Grant{

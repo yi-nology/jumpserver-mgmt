@@ -297,7 +297,10 @@ func RegisterStatusTools(r *reg.Registry, c *repository.Client) {
 		if len(meta) == 0 {
 			return render.Err(fmt.Errorf("asset not found: %s", ref))
 		}
-		id := meta[0]["id"].(string)
+		id := jmsapi.Str(meta[0]["id"])
+		if id == "" {
+			return render.Failf("the bastion returned an asset record with no id for %q: cannot read its detail", ref)
+		}
 		var detail map[string]any
 		if err := c.Get(ctx, jmsapi.ResAssets, id, &detail); err != nil {
 			return render.Err(err)

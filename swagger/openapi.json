@@ -3371,7 +3371,7 @@
           },
           "key_id": {
             "type": "string",
-            "description": "the key id to remove; omit to remove every key of that user"
+            "description": "the key id to remove (required: the key endpoints are scoped to the credential that owns them, so a key of another user is neither listed nor removable from here)"
           },
           "confirm": {
             "type": "boolean",
@@ -3380,6 +3380,7 @@
         },
         "required": [
           "user",
+          "key_id",
           "confirm"
         ],
         "additionalProperties": false
