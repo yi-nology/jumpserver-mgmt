@@ -46,6 +46,12 @@ jobs:
         run: go vet ./...
 
       - name: Run tests
+        env:
+          # ⚠️ 与 ci.yml 同一道版本守卫（version_test.go）：二进制说的版本必须
+          #   等于它是从哪个 tag 构建出来的。release.yml 只在 tag 触发上跑，
+          #   所以这里直接注入 github.ref_name，不必像 ci.yml 那样判前缀
+          #   ——少了这一步，发布流水线里的版本守卫永远跳过（issue #54）。
+          JMS_RELEASE_TAG: ${{ github.ref_name }}
         run: go test -v ./...
 
   release:
@@ -78,6 +84,15 @@ jobs:
           # ⇒ 统一关掉 CGO，六个平台都能在同一个 runner 上编出来。
           CGO_ENABLED: 0
         run: |
+          # ⚠️ 版本常量必须与本次 tag 严格一致（v0.25.0 ⇒ Version = "0.25.0"）：
+          #   release.yml 是真正发布二进制的流水线，常量忘抬就在产出前红掉，
+          #   而不是发一个 --version 报错版本号的产物（issue #54）。
+          expected="${GITHUB_REF_NAME#v}"
+          actual=$(sed -n 's/^const Version = "\(.*\)"$/\1/p' main.go)
+          if [ "$actual" != "$expected" ]; then
+            echo "main.go Version=${actual} 与 tag ${GITHUB_REF_NAME} 不一致（应为 ${expected}）" >&2
+            exit 1
+          fi
           # 带平台后缀：六个平台在 release 里是六个**独立资产**，
           # 同名会互相覆盖。
           binary_name="jumpserver-mgmt-${GOOS}-${GOARCH}"

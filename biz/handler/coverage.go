@@ -158,22 +158,63 @@ func RegisterCoverageTools(r *reg.Registry, c *repository.Client) {
 		if err != nil {
 			return render.Failf("%v", err)
 		}
-		// Which permissions hold which users (the detail carries the members).
-		heldBy := map[string][]string{}
+		// Which permissions hold which users: directly, or through a user
+		// GROUP. The detail names the groups, and each group's DETAIL carries
+		// its members (as bare ids or objects) — the group LIST row carries
+		// users: null on the deployments in the field, the same fact
+		// internal/repository/identity.go records. Reading only detail["users"]
+		// left a group-held permission out of the matrix, so a user who reached
+		// assets through a group got permissions=[] (#46).
+		heldBy := map[string]map[string]bool{}
+		addHeld := func(uid, permName string) {
+			if uid == "" {
+				return
+			}
+			if heldBy[uid] == nil {
+				heldBy[uid] = map[string]bool{}
+			}
+			heldBy[uid][permName] = true
+		}
 		for _, p := range perms {
 			var detail map[string]any
 			if err := c.Get(ctx, jmsapi.ResPermissions, jmsapi.Str(p["id"]), &detail); err != nil {
 				continue
 			}
+			pname := jmsapi.Str(detail["name"])
+			if pname == "" {
+				pname = jmsapi.Str(p["name"])
+			}
 			for _, u := range jmsapi.AsSlice(detail["users"]) {
 				if m, ok := u.(map[string]any); ok {
-					id := jmsapi.Str(m["id"])
-					heldBy[id] = append(heldBy[id], jmsapi.Str(detail["name"]))
+					addHeld(jmsapi.Str(m["id"]), pname)
+				}
+			}
+			for _, g := range jmsapi.AsSlice(detail["user_groups"]) {
+				gm, ok := g.(map[string]any)
+				if !ok {
+					continue
+				}
+				var gdetail map[string]any
+				if err := c.Get(ctx, jmsapi.ResGroups, jmsapi.Str(gm["id"]), &gdetail); err != nil {
+					continue
+				}
+				for _, u := range jmsapi.AsSlice(gdetail["users"]) {
+					if m, ok := u.(map[string]any); ok {
+						addHeld(jmsapi.Str(m["id"]), pname)
+					} else {
+						addHeld(jmsapi.Str(u), pname)
+					}
 				}
 			}
 		}
-		for id := range heldBy {
-			slices.Sort(heldBy[id])
+		held := map[string][]string{}
+		for uid, names := range heldBy {
+			list := make([]string, 0, len(names))
+			for n := range names {
+				list = append(list, n)
+			}
+			slices.Sort(list)
+			held[uid] = list
 		}
 
 		// The per-user reach has to be read for EVERY candidate user before
@@ -253,7 +294,7 @@ func RegisterCoverageTools(r *reg.Registry, c *repository.Client) {
 					IsSuperuser:     jmsapi.FieldBool(u["is_superuser"]),
 					AssetsReachable: jms.OptInt32(int32(len(rows))),
 					ByPlatform:      byPlatform,
-					Permissions:     heldBy[uid],
+					Permissions:     held[uid],
 				}
 			},
 			Less:  func(a, b jmsms.AccessMatrixUser) bool { return a.GetAssetsReachable() > b.GetAssetsReachable() },

@@ -25,17 +25,26 @@ func (c *Client) LabelLookup(ctx context.Context, name, value string) (string, s
 	if err != nil {
 		return "", "", err
 	}
-	var names []string
+	// The "this key exists with" list names the VALUES the key has, not the
+	// key name once per row: the old list printed "env, env" for a key with
+	// two values and told the caller nothing (#52).
+	var values []string
+	seen := map[string]bool{}
 	for _, m := range rows {
 		n := jmsapi.Str(m["name"])
-		names = append(names, n)
-		if strings.EqualFold(n, name) && (value == "" || jmsapi.Str(m["value"]) == value) {
-			return jmsapi.Str(m["id"]), jmsapi.Str(m["value"]), nil
+		v := jmsapi.Str(m["value"])
+		if strings.EqualFold(n, name) && (value == "" || v == value) {
+			return jmsapi.Str(m["id"]), v, nil
+		}
+		if v != "" && !seen[v] {
+			seen[v] = true
+			values = append(values, v)
 		}
 	}
-	if len(names) > 0 {
+	if len(values) > 0 {
+		slices.Sort(values)
 		return "", "", fmt.Errorf("no label %q with value %q; this key exists with: %s",
-			name, value, strings.Join(names, ", "))
+			name, value, strings.Join(values, ", "))
 	}
 	return "", "", fmt.Errorf("no label %q; list them with jms_labels_list", name)
 }

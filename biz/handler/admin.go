@@ -179,13 +179,36 @@ func RegisterUserTools(r *reg.Registry, c *repository.Client) {
 
 		var created map[string]any
 		_ = json.Unmarshal(raw, &created)
-		owner := jmsapi.Str(created["user"])
 		keyID := jmsapi.Str(created["id"])
+		// The owner comes back as an id or a nested object. An ABSENT owner is
+		// NOT "it matches": the old code compared "" to id, skipped the
+		// rollback AND still reported verified=true (#47).
+		ownerOf := func(rec map[string]any) string {
+			if m, ok := rec["user"].(map[string]any); ok {
+				return jmsapi.Str(m["id"])
+			}
+			return jmsapi.Str(rec["user"])
+		}
+		owner := ownerOf(created)
+		ownerChecked := owner != ""
+		if !ownerChecked {
+			// The 201 named no owner: look the key up in the SSHKey list
+			// before claiming anything about where it landed.
+			if keys, err := c.List(ctx, jmsapi.ResSSHKeys); err == nil {
+				for _, k := range keys {
+					if keyID != "" && jmsapi.Str(k["id"]) == keyID {
+						owner = ownerOf(k)
+						ownerChecked = owner != ""
+						break
+					}
+				}
+			}
+		}
 
 		// The response names the owner. If it is not the user we were asked
 		// about, the write went to the wrong account -- undo it rather than
 		// leave a stray key behind, and say what the API cannot do.
-		if owner != "" && owner != id {
+		if ownerChecked && owner != id {
 			// The SAME gate as the write above, asked again here rather
 			// than carried over in a flag: the delegation credential acts
 			// as ONE account, and only that account's key can be revoked by
@@ -232,7 +255,7 @@ func RegisterUserTools(r *reg.Registry, c *repository.Client) {
 		res := &jmsms.SSHKeyAdded{
 			Username:    args.User,
 			Written:     jms.OptBool(true),
-			Verified:    jms.OptBool(true),
+			Verified:    jms.OptBool(ownerChecked),
 			KeyID:       jms.Opt(keyID),
 			KeyType:     jms.Opt(strings.SplitN(key, " ", 2)[0]),
 			OwnerUserID: jms.Opt(owner),
@@ -241,14 +264,19 @@ func RegisterUserTools(r *reg.Registry, c *repository.Client) {
 		if usedDelegation {
 			res.Credential = jms.Opt("single-use Chat AI delegation, already spent")
 		}
-		res.Hint = jms.Opt("if the user still cannot log in on 2222, confirm the bastion has " +
-			"SSH public-key authentication enabled for that user")
+		if ownerChecked {
+			res.Hint = jms.Opt("if the user still cannot log in on 2222, confirm the bastion has " +
+				"SSH public-key authentication enabled for that user")
+		} else {
+			res.Hint = jms.Opt("the API named no owner for key " + keyID + " and the key list does not name it either: " +
+				"whether the key landed on " + args.User + " could not be verified — check the bastion UI before relying on this key")
+		}
 		return render.Text(res)
 	})
 
 	type sshkeyRemoveArgs struct {
 		User    string `json:"user" jsonschema:"the JumpServer user whose key to remove"`
-		KeyID   string `json:"key_id,omitempty" jsonschema:"the key id to remove; omit to remove every key of that user"`
+		KeyID   string `json:"key_id" jsonschema:"the key id to remove (required: the key endpoints are scoped to the credential that owns them, so a key of another user is neither listed nor removable from here)"`
 		Confirm bool   `json:"confirm" jsonschema:"must be true; this revokes a login credential"`
 	}
 	reg.Add(r, &mcp.Tool{
@@ -960,6 +988,10 @@ func m2mEnvelope(ids []string) any {
 
 // ---------------------------------------------------------------- ops
 
+// connectivityPollEvery is how long jms_connectivity_check waits between two
+// polls of the asset list; a variable so tests can shorten it (#50).
+var connectivityPollEvery = 5 * time.Second
+
 func RegisterOpsTools(r *reg.Registry, c *repository.Client) {
 	type connCheckArgs struct {
 		Assets []string `json:"assets,omitempty" jsonschema:"asset refs to test; empty means every asset"`
@@ -1012,17 +1044,39 @@ func RegisterOpsTools(r *reg.Registry, c *repository.Client) {
 			wait = 180
 		}
 
-		// Poll until the states stop changing so the answer is never half-run.
+		// Poll until the states of the TARGETED assets stop changing so the
+		// answer is never half-run.
+		//
+		// Three things the old bare-sleep loop got wrong (#50): it ignored
+		// ctx, it collected EVERY asset's state (so any unrelated asset
+		// flipping kept it waiting out the whole budget), and it slept a full
+		// 5s step even when the budget was shorter. And the answer reported
+		// the REQUESTED wait as WaitedSeconds instead of what was actually
+		// waited.
 		prev := ""
-		for waited := 0; waited < wait; waited += 5 {
-			time.Sleep(5 * time.Second)
+		started := time.Now()
+		waitDur := time.Duration(wait) * time.Second
+		cancelled := false
+		for waited := time.Duration(0); waited < waitDur; waited += connectivityPollEvery {
+			sleep := connectivityPollEvery
+			if remaining := waitDur - waited; remaining < sleep {
+				sleep = remaining
+			}
+			if !waitCtx(ctx, sleep) {
+				cancelled = true
+				break
+			}
 			rows, err := c.List(ctx, jmsapi.ResAssets)
 			if err != nil {
 				continue
 			}
 			states := map[string]string{}
 			for _, a := range rows {
-				states[jmsapi.Str(a["id"])] = jmsapi.Label(a, "connectivity")
+				id := jmsapi.Str(a["id"])
+				if len(want) > 0 && !want[id] {
+					continue
+				}
+				states[id] = jmsapi.Label(a, "connectivity")
 			}
 			b, _ := json.Marshal(states)
 			if string(b) == prev {
@@ -1030,6 +1084,10 @@ func RegisterOpsTools(r *reg.Registry, c *repository.Client) {
 			}
 			prev = string(b)
 		}
+		if cancelled {
+			return render.Failf("stopped waiting for the connectivity results: %v", ctx.Err())
+		}
+		waitedSeconds := int32(time.Since(started).Seconds())
 
 		rows, err := c.List(ctx, jmsapi.ResAssets)
 		if err != nil {
@@ -1054,7 +1112,7 @@ func RegisterOpsTools(r *reg.Registry, c *repository.Client) {
 
 		res := &jmsms.ConnectivityReport{
 			Tested:        jms.OptInt32(int32(tested)),
-			WaitedSeconds: jms.OptInt32(int32(wait)),
+			WaitedSeconds: jms.OptInt32(waitedSeconds),
 			Summary: &jmsms.ConnectivitySummary{
 				Ok:        jms.OptInt32(int32(len(byState["ok"]))),
 				Err:       jms.OptInt32(int32(len(byState["err"]))),

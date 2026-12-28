@@ -88,18 +88,28 @@ func RegisterGatherTools(r *reg.Registry, c *repository.Client) {
 				want[id] = true
 			}
 		}
-		if args.Status != "" {
-			q.Set("status", args.Status)
+		// ⚠️ The API's `status` parameter is 0/1 (Pending / Confirm), NOT the
+		// schema's words: passing status=pending was silently ignored and the
+		// whole list came back (#52). The server filter is dropped here and
+		// the state is checked locally instead, which cannot be silently
+		// ignored; an unknown word is refused rather than answering everything.
+		wantStatus := normalizeGatherStatus(args.Status)
+		if strings.TrimSpace(args.Status) != "" && wantStatus == "" {
+			return render.Failf("unknown status %q; use pending / confirm / rejected / offline", args.Status)
 		}
 		rows, err := c.ListQuery(ctx, jmsapi.ResGathered, q)
 		if err != nil {
 			return render.Failf("%v", err)
 		}
 		// Verify the request, don't trust it: a row that names another
-		// asset is dropped here whatever the server did with the query.
+		// asset — or whose state is not the one asked for — is dropped here
+		// whatever the server did with the query.
 		kept := rows[:0]
 		for _, m := range rows {
 			if id := jmsapi.Str(jmsapi.Nested(m, "asset", "id")); id != "" && !want[id] && len(want) > 0 {
+				continue
+			}
+			if wantStatus != "" && gatherStatusWord(m["status"]) != wantStatus {
 				continue
 			}
 			kept = append(kept, m)
@@ -428,6 +438,50 @@ func isConfirmed(v any) bool {
 		return true
 	}
 	return false
+}
+
+// normalizeGatherStatus maps the schema's state words (and the API's 0/1)
+// onto one word. Empty means "no filter"; an unknown word also returns "" so
+// the caller can refuse it instead of silently answering everything.
+func normalizeGatherStatus(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "":
+		return ""
+	case "pending", "0":
+		return "pending"
+	case "confirm", "confirmed", "1":
+		return "confirm"
+	case "rejected", "reject", "2":
+		return "rejected"
+	case "offline", "3":
+		return "offline"
+	}
+	return ""
+}
+
+// gatherStatusWord reads a gathered-account row's status as the schema's word
+// (pending / confirm / rejected / offline). The API answers a labelled pair
+// {value:"0"|"1",...} on v5 and a bare value on v4.
+func gatherStatusWord(v any) string {
+	s := jmsapi.Str(v)
+	if m, ok := v.(map[string]any); ok {
+		s = jmsapi.Str(m["value"])
+		if strings.TrimSpace(s) == "" {
+			s = jmsapi.Str(m["label"])
+		}
+	}
+	s = strings.ToLower(strings.TrimSpace(strings.Trim(s, `"`)))
+	switch s {
+	case "0", "pending":
+		return "pending"
+	case "1", "confirmed", "confirm":
+		return "confirm"
+	case "2", "rejected", "reject":
+		return "rejected"
+	case "3", "offline":
+		return "offline"
+	}
+	return s
 }
 
 func keys(m map[string]bool) []string {
