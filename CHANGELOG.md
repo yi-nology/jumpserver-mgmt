@@ -5,10 +5,15 @@
 ## [Unreleased]
 
 ### 变更
-- `jms_user_sshkey_remove` 的 `key_id` 由可选改为必填，schema 描述与运行期行为对齐——此前 schema 承诺省略 `key_id` 删全部密钥、运行期直接拒绝（#47）。
-- `SessionReplay.replay_size` 由 int32 拓宽为 optional int64（向后兼容的数值拓宽）（#53）。
 
 ### 新增
+
+### 修复
+
+## [0.25.1] - 2026-12-28
+### 变更
+- `jms_user_sshkey_remove` 的 `key_id` 由可选改为必填，schema 描述与运行期行为对齐——此前 schema 承诺省略 `key_id` 删全部密钥、运行期直接拒绝（#47）。
+- `SessionReplay.replay_size` 由 int32 拓宽为 optional int64（向后兼容的数值拓宽）（#53）。
 
 ### 修复
 - `jms_delegation_call`：收紧 HTTP 方法白名单并在发请求前校验路径（拒绝 `..` 穿越、绝对 URL、内嵌查询符与控制字符），校验先于 `confirm` 与凭据签发（#36）。
@@ -30,7 +35,6 @@
 - `jms_connectivity_check` / `jms_job_run`：轮询改用 ctx 感知等待并按剩余预算休眠；connectivity 只比较目标资产状态并回填真实等待秒数；取消时 job 保留 `task_id`（#50）。
 - `LabelLookup` 列出标签值（去重排序）；`jms_gathered_accounts` 本地按状态过滤且未知状态拒绝；`jms_user_groups_list` 回查组详情还原成员；`jms_asset_get` 缺 id 返回明确错误而非 panic（#52）。
 - `release.yml`：test job 注入 `JMS_RELEASE_TAG`，Build 步骤在 `go build` 前断言 `Version` 常量与 tag 一致（#54）。
-
 ## [0.25.0] - 2026-12-26
 ### 变更
 - **发布不再是 Python 脚本**：`script/publish-mcp.py` 与它的测试（`script/test_publish_mcp.py`）移除，
