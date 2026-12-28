@@ -121,19 +121,28 @@ func NormLimit(v, def, max int) int {
 	return render.NormLimit(v, def, max)
 }
 
-// IsUUID reports whether a string has the shape of a JumpServer id.
+// IsUUID reports whether a string has the shape of a JumpServer id: the
+// RFC 4122 hex form 8-4-4-4-12.
+//
+// ⚠️ The hex check is the security-relevant half (#40): callers use IsUUID to
+// decide "this is an id, splice it into the REST path as-is". The old check
+// only looked at the length and the dash positions, so any 36-character
+// string — including one carrying '/' or ".." — passed as an id and was
+// concatenated straight into an API URL.
 func IsUUID(s string) bool {
 	if len(s) != 36 {
 		return false
 	}
-	for i, r := range s {
+	for i := 0; i < len(s); i++ {
+		c := s[i]
 		switch i {
 		case 8, 13, 18, 23:
-			if r != '-' {
+			if c != '-' {
 				return false
 			}
 		default:
-			if r == '-' {
+			isHex := (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+			if !isHex {
 				return false
 			}
 		}
