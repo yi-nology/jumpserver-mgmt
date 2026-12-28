@@ -5,10 +5,31 @@
 ## [Unreleased]
 
 ### 变更
+- `jms_user_sshkey_remove` 的 `key_id` 由可选改为必填，schema 描述与运行期行为对齐——此前 schema 承诺省略 `key_id` 删全部密钥、运行期直接拒绝（#47）。
+- `SessionReplay.replay_size` 由 int32 拓宽为 optional int64（向后兼容的数值拓宽）（#53）。
 
 ### 新增
 
 ### 修复
+- `jms_delegation_call`：收紧 HTTP 方法白名单并在发请求前校验路径（拒绝 `..` 穿越、绝对 URL、内嵌查询符与控制字符），校验先于 `confirm` 与凭据签发（#36）。
+- `repository.Client` 共享单一 `DelegationConfig`（加锁懒建），身份解析一次并经 `DelegationIdentity()` 读取，消除 `EnsureDelegationIdentity` 并发无锁数据竞争（#41）。
+- `jms_delegation_probe`：删除硬编码资产名 `node-071`（任意部署都能跑探针）（#43）。
+- 命令守卫漏报收口：regex 规则尊重 `ignore_case`；不可编译的 PCRE 记入 `unverifiable` 并报 `cannot verify`；纯 UUID `command_groups` 兼容；`\` 与 `:` 参与词拆分（`\rm` 不再绕过）（#37）。
+- 命令守卫未传 `user` 时自动解析调用方身份（委派身份→profile→用户名查表）；解析不到且存在用户域过滤器时判 `undetermined`，不再静默忽略（#38）。
+- `jms_cmdgroup_create`：`ignore_case` 的 schema 描述纠正为 `true` = 不区分大小写、未设走堡垒机默认（#39）。
+- `repository.IsUUID`：严格校验 `[0-9a-fA-F]` 十六进制 8-4-4-4-12，含 `..` 的路径穿越串不再绕过校验拼入 API URL（#40）。
+- `jms_login_logs`：按真实 JumpServer 响应形态（`{value:true,label:"Success"}` 等）判定成功登录，不再恒判 `success=false`（#42）。
+- `jms_login_asset_check`：区分明确拒绝 / 允许 / 待审，服务端拒绝时 fail 并给出 `the bastion REFUSES ...`（#44）。
+- `jms_asset_evidence`：仅对保留下来的会话、且无命令记录或显式 `replay_all` 时拉取终端录像，不再对已丢弃会话及有命令记录的会话无界下载（#45）。
+- 取证/回放文本截断改用 `textx.Trunc` 按 rune 边界，不再产生非法 UTF-8（#49）。
+- `jms_job_audit` 三分 succeeded / running / failed（`JobAudit` 新增 optional `running`）；`jms_security_review` 使用 `AuditTime` 与成功登录判定，时间窗外/状态不明不入统计（#51）。
+- `jms_operate_logs` 的 `since` 支持 ISO 日期并按时序比较；system role 权限树按 id→pId 拼路径；ACL 属性空 `match` 默认 `exact`（#53）。
+- `jms_agent_sessions` / `jms_agent_actions`：已删资产过滤改为折叠比较并补 `asset_id` 匹配（UUID 可查）；`jms_access_matrix` 展开 `user_groups` 成员并去重权限名（#46）。
+- `jms_user_sshkey_add`：响应缺 owner 时回查 SSHKey 列表核实属主（核实不到 `verified=false` + 警告，属主错走回滚）（#47）。
+- `service.JudgeGrant`：`@ALL` 且资产无任何登录账号时返回 `Usable:false`（登录仍会失败）（#48）。
+- `jms_connectivity_check` / `jms_job_run`：轮询改用 ctx 感知等待并按剩余预算休眠；connectivity 只比较目标资产状态并回填真实等待秒数；取消时 job 保留 `task_id`（#50）。
+- `LabelLookup` 列出标签值（去重排序）；`jms_gathered_accounts` 本地按状态过滤且未知状态拒绝；`jms_user_groups_list` 回查组详情还原成员；`jms_asset_get` 缺 id 返回明确错误而非 panic（#52）。
+- `release.yml`：test job 注入 `JMS_RELEASE_TAG`，Build 步骤在 `go build` 前断言 `Version` 常量与 tag 一致（#54）。
 
 ## [0.25.0] - 2026-12-26
 ### 变更
