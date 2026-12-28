@@ -1922,11 +1922,11 @@
         "properties": {
           "method": {
             "type": "string",
-            "description": "HTTP method, e.g. GET / POST / PATCH / DELETE"
+            "description": "HTTP method: one of GET, HEAD, OPTIONS, POST, PUT, PATCH, DELETE"
           },
           "path": {
             "type": "string",
-            "description": "API path under /api/v1, e.g. /assets/assets/"
+            "description": "API path under /api/v1, e.g. /assets/assets/; must not contain '..' segments, backslashes, control characters or a scheme/host"
           },
           "query": {
             "type": "string",

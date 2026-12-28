@@ -154,8 +154,9 @@ func RegisterUserTools(r *reg.Registry, c *repository.Client) {
 		// session that calls this tool first would otherwise take the wrong
 		// path and register the key on the wrong account.
 		_ = c.EnsureDelegationIdentity(ctx)
+		delegatedUser, _ := c.DelegationIdentity()
 		if configured, _ := c.DelegationConfigured(); configured &&
-			c.MayPresent(ctx, jmsapi.CapDelegation) && c.DelegationUserID == id {
+			c.MayPresent(ctx, jmsapi.CapDelegation) && delegatedUser == id {
 			status, raw, err = c.DelegationRequest(ctx, repository.DelegationCall{
 				Method: "POST", Path: string(jmsapi.ResSSHKeys), Body: body,
 				OperationID: "users.register_ssh_key",
@@ -202,7 +203,7 @@ func RegisterUserTools(r *reg.Registry, c *repository.Client) {
 			rollbackCtx, cancelRollback := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 			defer cancelRollback()
 			if configured, _ := c.DelegationConfigured(); configured &&
-				c.MayPresent(rollbackCtx, jmsapi.CapDelegation) && c.DelegationUserID == id {
+				c.MayPresent(rollbackCtx, jmsapi.CapDelegation) && delegatedUser == id {
 				_, _, rollbackErr = c.DelegationRequest(rollbackCtx, repository.DelegationCall{
 					Method: "DELETE", Path: string(jmsapi.ResSSHKeys) + keyID + "/",
 					OperationID: "users.remove_ssh_key",
@@ -274,8 +275,9 @@ func RegisterUserTools(r *reg.Registry, c *repository.Client) {
 		// credential that owns it. The delegation credential acts as the AI
 		// account, so it is the one that can revoke that account's keys.
 		_ = c.EnsureDelegationIdentity(ctx)
+		delegatedUser, _ := c.DelegationIdentity()
 		if configured, _ := c.DelegationConfigured(); configured &&
-			c.MayPresent(ctx, jmsapi.CapDelegation) && c.DelegationUserID == id {
+			c.MayPresent(ctx, jmsapi.CapDelegation) && delegatedUser == id {
 			status, raw, err := c.DelegationRequest(ctx, repository.DelegationCall{
 				Method: "DELETE", Path: string(jmsapi.ResSSHKeys) + args.KeyID + "/",
 				OperationID: "users.remove_ssh_key",
