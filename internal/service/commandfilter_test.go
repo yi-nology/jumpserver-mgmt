@@ -176,3 +176,66 @@ func TestSplitCommandWords(t *testing.T) {
 		}
 	}
 }
+
+// ------------------------------------------------------------------------
+// #37: regex ignore_case, uncompilable patterns, escaped words.
+
+// ignore_case decides the comparison for regex groups too, not only for
+// command-word groups. A regex rule with ignore_case=true that silently
+// matched case-sensitively let "rm -rf /" through a rule written for "RM".
+func TestARegexGroupHonoursIgnoreCase(t *testing.T) {
+	g := group("regex", "RM[ ]+-RF", true)
+	if _, matched := MatchCommandGroup("rm -rf /", g); !matched {
+		t.Error("a regex group with ignore_case must match 'rm -rf /' against 'RM[ ]+-RF'")
+	}
+	sensitive := group("regex", "RM[ ]+-RF", false)
+	if _, matched := MatchCommandGroup("rm -rf /", sensitive); matched {
+		t.Error("without ignore_case a regex group must stay case-sensitive")
+	}
+}
+
+// An uncompilable pattern is NOT a non-match. JumpServer evaluates regexes
+// with Python's re, which accepts syntax Go's RE2 rejects (lookahead,
+// backreferences). Reporting "no match" for such a pattern is a false
+// negative — the guard would call the command safe — so the pattern is
+// reported as unverifiable and the guard fails closed on it.
+func TestAnUncompilableRegexIsReportedNotSilentlySkipped(t *testing.T) {
+	g := group("regex", "rm(?=[ ]+-rf)", true)
+	_, matched, unverifiable := MatchCommandGroupDetailed("rm -rf /", g)
+	if matched {
+		t.Fatal("an uncompilable pattern cannot be claimed as a match")
+	}
+	if len(unverifiable) != 1 || unverifiable[0] != "rm(?=[ ]+-rf)" {
+		t.Fatalf("unverifiable = %v, want the uncompilable pattern named", unverifiable)
+	}
+	// A pattern that DOES compile reports nothing unverifiable.
+	ok := group("regex", "RM[ ]+-RF", true)
+	if _, _, u := MatchCommandGroupDetailed("rm -rf /", ok); len(u) != 0 {
+		t.Errorf("a compilable pattern was reported unverifiable: %v", u)
+	}
+}
+
+// A backslash-escaped command word is still the command (backslash + rm runs rm),
+// rm, and the bastion's own filter matches it against a group listing "rm".
+func TestABackslashEscapedWordStillMatches(t *testing.T) {
+	g := group("command", "rm", false)
+	if _, matched := MatchCommandGroup("\\rm -rf /", g); !matched {
+		t.Errorf("backslash-escaped rm must match the command group rm")
+	}
+	if _, matched := MatchCommandGroup("/bin/rm -rf /", g); !matched {
+		t.Error("/bin/rm must still match")
+	}
+}
+
+func TestSplitCommandWordsTreatsBackslashAndColonAsSeparators(t *testing.T) {
+	got := SplitCommandWords("\\rm -rf /; echo x:y")
+	want := []string{"rm", "-rf", "/", "echo", "x", "y"}
+	if len(got) != len(want) {
+		t.Fatalf("SplitCommandWords = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("word %d = %q, want %q", i, got[i], want[i])
+		}
+	}
+}

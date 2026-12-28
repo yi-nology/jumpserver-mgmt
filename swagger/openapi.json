@@ -1353,7 +1353,7 @@
               "null",
               "boolean"
             ],
-            "description": "case-sensitive matching; leave unset for the bastion's own default (case-insensitive)"
+            "description": "ignore case when matching commands (true = case-insensitive, false = case-sensitive); leave unset for the bastion's own default (true)"
           },
           "confirm": {
             "type": "boolean",

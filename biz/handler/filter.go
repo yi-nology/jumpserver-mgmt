@@ -81,7 +81,7 @@ func RegisterFilterTools(r *reg.Registry, c *repository.Client) {
 		// group case-sensitive — so a rule listing "rm" would stop
 		// catching "RM -rf", while the same group made in the bastion's UI
 		// would still catch it.
-		IgnoreCase *bool `json:"ignore_case,omitempty" jsonschema:"case-sensitive matching; leave unset for the bastion's own default (case-insensitive)"`
+		IgnoreCase *bool `json:"ignore_case,omitempty" jsonschema:"ignore case when matching commands (true = case-insensitive, false = case-sensitive); leave unset for the bastion's own default (true)"`
 		Confirm    bool  `json:"confirm" jsonschema:"must be true; a rule built from this can block commands for other users"`
 	}
 	reg.Add(r, &mcp.Tool{
@@ -443,7 +443,20 @@ func RegisterCommandGuard(r *reg.Registry, c *repository.Client) {
 			}
 			UserID = id
 		} else {
+			// The identity the credential acts as: the delegated user when
+			// this process is configured for delegation, otherwise the token
+			// owner's own user — asked of the bastion rather than left empty
+			// (#38). An empty UserID made service.FilterApplies drop every
+			// filter scoped to specific users, and the guard called the
+			// command safe.
 			UserID, _ = c.DelegationIdentity()
+			if UserID == "" {
+				if who, _, _, idErr := identityOf(ctx, c); idErr == nil {
+					if id, uerr := c.UserIDByName(ctx, who); uerr == nil {
+						UserID = id
+					}
+				}
+			}
 		}
 
 		// The list endpoint returns null for every related object, so each
@@ -462,13 +475,26 @@ func RegisterCommandGuard(r *reg.Registry, c *repository.Client) {
 		}
 
 		matches := []jmsms.MatchedFilter{}
+		// What the guard could NOT check is tracked, not dropped: an
+		// unreadable filter, a user-scoped filter whose scope cannot be
+		// decided, and a regex Go cannot compile all mean "cannot verify" —
+		// never "no filter covers this command" (#37 / #38).
+		unreadable := []string{}
+		undetermined := []string{}
+		unverifiable := []string{}
 		applicable := 0
 		for _, f := range filters {
 			if active, ok := f["is_active"].(bool); ok && !active {
 				continue
 			}
+			fname := jmsapi.Str(f["name"])
 			var detail map[string]any
 			if err := c.Get(ctx, jmsapi.ResCmdFilters, jmsapi.Str(f["id"]), &detail); err != nil {
+				unreadable = append(unreadable, fmt.Sprintf("%s (%v)", fname, err))
+				continue
+			}
+			if UserID == "" && len(service.EnvelopeIDs(detail["users"])) > 0 {
+				undetermined = append(undetermined, fname)
 				continue
 			}
 			scope, ok := service.FilterApplies(detail, UserID, assetID, args.Account)
@@ -478,16 +504,20 @@ func RegisterCommandGuard(r *reg.Registry, c *repository.Client) {
 			applicable++
 
 			hitCmd, hitGroup := "", ""
-			for _, gref := range jmsapi.AsSlice(detail["command_groups"]) {
-				gm, ok := gref.(map[string]any)
+			// The detail may list command_groups as plain UUID strings or as
+			// objects; idList accepts both (the object-only loop silently
+			// skipped the string form, #37).
+			for _, gid := range idList(detail["command_groups"]) {
+				g, ok := groupByID[gid]
 				if !ok {
 					continue
 				}
-				g, ok := groupByID[jmsapi.Str(gm["id"])]
-				if !ok {
-					continue
+				cmd, matched, bad := service.MatchCommandGroupDetailed(command, g)
+				for _, pat := range bad {
+					unverifiable = append(unverifiable, fmt.Sprintf("filter %q, command group %q: %s",
+						fname, jmsapi.Str(g["name"]), pat))
 				}
-				if cmd, matched := service.MatchCommandGroup(command, g); matched {
+				if matched {
 					hitCmd, hitGroup = cmd, jmsapi.Str(g["name"])
 					break
 				}
@@ -544,6 +574,30 @@ func RegisterCommandGuard(r *reg.Registry, c *repository.Client) {
 			}
 			checks = append(checks, ck)
 		}
+		// Anything the guard could not decide is a finding, never a silent pass.
+		for _, u := range unreadable {
+			checks = append(checks, &jms.Check{
+				Name: "filter_detail_unreadable", Status: service.Warn,
+				Detail: "could not read command filter " + u + ": whether it applies is unknown",
+				Fix:    service.FixText("check that filter with jms_cmdfilter_list, or retry when the bastion is reachable"),
+			})
+		}
+		for _, d := range undetermined {
+			checks = append(checks, &jms.Check{
+				Name: "filter_user_scope_undetermined:" + d, Status: service.Warn,
+				Detail: "filter " + d + " is scoped to specific users and the caller's user id could not be resolved, so its applicability is unknown",
+				Fix:    service.FixText("pass user=<jumpserver username the command would run as> so user-scoped filters can be evaluated"),
+			})
+		}
+		for _, u := range unverifiable {
+			checks = append(checks, &jms.Check{
+				Name: "regex_unverifiable", Status: service.Warn,
+				Detail: "pattern could not be compiled by Go (RE2) and may still match on the bastion (Python re): " + u,
+				Fix:    service.FixText("check that command with the bastion directly: the group uses regex syntax Go cannot compile (e.g. lookahead)"),
+			})
+		}
+
+		cannotVerify := len(unreadable) > 0 || len(undetermined) > 0 || len(unverifiable) > 0
 		switch {
 		case len(filters) == 0:
 			// "No filters at all" is the answer to "will this be refused?",
@@ -552,7 +606,7 @@ func RegisterCommandGuard(r *reg.Registry, c *repository.Client) {
 				Name: "command_filters", Status: service.OK,
 				Detail: "this bastion has no command filters configured at all",
 			})
-		case len(matches) == 0:
+		case len(matches) == 0 && !cannotVerify:
 			checks = append(checks, &jms.Check{
 				Name: "filter_match", Status: service.OK,
 				Detail: "no command filter covers this command for the given scope",
@@ -561,6 +615,18 @@ func RegisterCommandGuard(r *reg.Registry, c *repository.Client) {
 
 		verdict := "no command filter covers this command for the given scope"
 		okAdvice := verdict
+		cannot := []string{}
+		if len(unreadable) > 0 {
+			cannot = append(cannot, fmt.Sprintf("%d filter(s) could not be read", len(unreadable)))
+		}
+		if len(undetermined) > 0 {
+			cannot = append(cannot, fmt.Sprintf("the caller's user id is unknown so user-scoped filter(s) %s could not be evaluated",
+				strings.Join(undetermined, ", ")))
+		}
+		if len(unverifiable) > 0 {
+			cannot = append(cannot, fmt.Sprintf("%d regex pattern(s) could not be compiled by Go (%s)",
+				len(unverifiable), strings.Join(unverifiable, "; ")))
+		}
 		switch {
 		case len(rejecters) > 0:
 			verdict = "the bastion will REFUSE this command: " + strings.Join(rejecters, "; ")
@@ -569,6 +635,8 @@ func RegisterCommandGuard(r *reg.Registry, c *repository.Client) {
 				strings.Join(warners, "; ")
 		case accepted:
 			verdict = "an accept rule covers this command"
+		case cannotVerify:
+			verdict = "cannot verify whether the bastion would refuse this command: " + strings.Join(cannot, "; ")
 		}
 
 		res := &jmsms.CommandGuardResult{

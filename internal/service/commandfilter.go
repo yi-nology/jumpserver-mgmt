@@ -38,38 +38,66 @@ import (
 //
 // It returns the line that matched, so the answer can name it ("rm -rf was
 // matched by the rule 'rm'") instead of only saying yes.
+//
+// A regex line that cannot be compiled is skipped here. Callers that must not
+// report a false negative use MatchCommandGroupDetailed, which NAMES those
+// lines as unverifiable instead of silently treating them as non-matches.
 func MatchCommandGroup(input string, group map[string]any) (string, bool) {
+	line, matched, _ := MatchCommandGroupDetailed(input, group)
+	return line, matched
+}
+
+// MatchCommandGroupDetailed reports whether a command group matches an input
+// line, and names any regex line that could not be compiled.
+//
+// Three things the bastion's own rules decide, and this function mirrors:
+//
+//   - ignore_case decides the comparison for REGEX groups too (not only for
+//     command-word groups): with it set, the pattern is compiled with (?i);
+//   - a regex line is evaluated by Python's re on the bastion, which accepts
+//     syntax Go's RE2 rejects (lookahead, backreferences, ...). A pattern Go
+//     cannot compile may therefore still match on the bastion, so it is
+//     returned in unverifiable — the caller must say "cannot verify" rather
+//     than "not matched" (#37);
+//   - a command-word group matches when the word appears in the input (a
+//     path's last segment counts, and a backslash-escaped word is the word).
+func MatchCommandGroupDetailed(input string, group map[string]any) (line string, matched bool, unverifiable []string) {
 	content := jmsapi.Str(group["content"])
 	if strings.TrimSpace(content) == "" {
-		return "", false
+		return "", false, nil
 	}
 	ignoreCase, _ := group["ignore_case"].(bool)
 	typ := jmsapi.Label(group, "type")
 	if typ == "" {
 		typ = "command"
 	}
-	for _, line := range strings.Split(content, "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" {
+	for _, raw := range strings.Split(content, "\n") {
+		raw = strings.TrimSpace(raw)
+		if raw == "" {
 			continue
 		}
 		if typ == "regex" {
-			re, err := regexp.Compile(line)
+			pattern := raw
+			if ignoreCase {
+				pattern = "(?i)" + pattern
+			}
+			re, err := regexp.Compile(pattern)
 			if err != nil {
-				// A group whose pattern does not compile matches nothing.
-				// Guessing would be worse than not matching.
+				// Not a non-match: Go cannot evaluate this pattern, and the
+				// bastion's Python re may. Report it as unverifiable.
+				unverifiable = append(unverifiable, raw)
 				continue
 			}
 			if re.MatchString(input) {
-				return line, true
+				return raw, true, unverifiable
 			}
 			continue
 		}
-		if CommandWordMatches(input, line, ignoreCase) {
-			return line, true
+		if CommandWordMatches(input, raw, ignoreCase) {
+			return raw, true, unverifiable
 		}
 	}
-	return "", false
+	return "", false, unverifiable
 }
 
 // CommandWordMatches reports whether a command appears in the input as a
@@ -135,10 +163,15 @@ func FilterApplies(detail map[string]any, userID, assetID, account string) (stri
 //
 // Shell metacharacters are separators: a filter that lists "rm" must match
 // "sudo rm" and "rm; whoami", and must not match "rmdir".
+//
+// A backslash separates too, so an escaped command word ("\\rm -rf /") is the
+// word "rm" — the bastion strips the escape and runs rm, so a guard that
+// read "\\rm" as one unknown word reported "not filtered" (#37). A colon is
+// a separator for the same reason (it is a word boundary in shell syntax).
 func SplitCommandWords(input string) []string {
 	return strings.FieldsFunc(input, func(r rune) bool {
 		switch r {
-		case ' ', '\t', '\n', '\r', ';', '&', '|', '<', '>', '(', ')', '{', '}', '[', ']', '\'', '"', '`', '=', ',', '!', '?', '*', '#', '~':
+		case ' ', '\t', '\n', '\r', ';', '&', '|', '<', '>', '(', ')', '{', '}', '[', ']', '\'', '"', '`', '=', ',', '!', '?', '*', '#', '~', '\\', ':':
 			return true
 		}
 		return false
