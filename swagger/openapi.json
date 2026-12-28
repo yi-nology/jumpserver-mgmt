@@ -538,6 +538,10 @@
             "type": "boolean",
             "description": "also fetch the recording text for sessions that have no command rows"
           },
+          "replay_all": {
+            "type": "boolean",
+            "description": "also fetch the recording text for sessions that DO have command rows (default false; recordings are large)"
+          },
           "replay_chars": {
             "type": "integer",
             "description": "cap the recording text per session (default 2000)"
@@ -2779,7 +2783,7 @@
           },
           "since": {
             "type": "string",
-            "description": "only rows at or after this 'YYYY/MM/DD HH:MM' timestamp"
+            "description": "only rows at or after this timestamp: 2026/11/01, 2026-11-01 or '2026/11/01 10:00'"
           }
         },
         "additionalProperties": false
@@ -10287,6 +10291,14 @@
               "null",
               "string"
             ]
+          },
+          "running": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "minimum": -2147483648,
+            "maximum": 2147483647
           }
         },
         "required": [
@@ -13937,9 +13949,7 @@
             "type": [
               "null",
               "integer"
-            ],
-            "minimum": -2147483648,
-            "maximum": 2147483647
+            ]
           },
           "terminal_text": {
             "type": [

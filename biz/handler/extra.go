@@ -32,6 +32,7 @@ import (
 	"github.com/yi-nology/jumpserver-kit/pkg/jmsapi"
 	"github.com/yi-nology/jumpserver-kit/pkg/reg"
 	"github.com/yi-nology/jumpserver-kit/pkg/render"
+	"github.com/yi-nology/jumpserver-kit/pkg/textx"
 	"github.com/yi-nology/jumpserver-mgmt/biz/model/jmsms"
 	"github.com/yi-nology/jumpserver-mgmt/internal/repository"
 )
@@ -94,7 +95,9 @@ func RegisterTranscriptTools(r *reg.Registry, c *repository.Client) {
 		text := b.String()
 		truncated := false
 		if len(text) > limit {
-			text = text[:limit]
+			// Rune-boundary cut (#49): a byte slice split a multi-byte
+			// character and put U+FFFD into the answer.
+			text = textx.Trunc(text, limit, "")
 			truncated = true
 		}
 
@@ -250,8 +253,10 @@ func RegisterReplayTools(r *reg.Registry, c *repository.Client) {
 			CanReplay:     jmsapi.FieldBool(meta["can_replay"]),
 			CanJoin:       jmsapi.FieldBool(meta["can_join"]),
 			CommandAmount: jmsapi.FieldInt32(meta["command_amount"]),
-			ReplaySize:    jmsapi.FieldInt32(meta["replay_size"]),
-			ErrorReason:   jmsapi.FieldStr(jmsapi.Label(meta, "error_reason")),
+			// i64, not i32: a long recording exceeds 2 GiB and overflowed to a
+			// negative size (#53).
+			ReplaySize:  replaySizeOpt(meta["replay_size"]),
+			ErrorReason: jmsapi.FieldStr(jmsapi.Label(meta, "error_reason")),
 		}
 		// has_replay says a recording EXISTS; can_replay says THIS caller may
 		// watch it. Both have to hold, otherwise the download is a 403 that looks
@@ -283,7 +288,8 @@ func RegisterReplayTools(r *reg.Registry, c *repository.Client) {
 			res.Redacted = jms.OptBool(true)
 		}
 		if len(text) > limit {
-			res.TerminalText = jms.Opt(text[:limit])
+			// Rune-boundary cut (#49).
+			res.TerminalText = jms.Opt(textx.Trunc(text, limit, ""))
 			res.Note = jms.Opt("terminal text capped at max_text; " + trimSecretNote)
 		} else {
 			res.TerminalText = jms.Opt(text)
@@ -316,3 +322,26 @@ func firstNonEmpty(m map[string]any, keys ...string) any {
 // asciinemaToText flattens asciinema JSONL. Each row is
 // [elapsed_seconds, "o"|"i", data]; only the output stream is kept, since that
 // is what a reader wants to see.
+
+// replaySizeOpt reads replay_size as an optional int64.
+//
+// A byte count: a long session's recording can exceed 2 GiB, which int32
+// rendered as a negative number (#53). Absent stays absent.
+func replaySizeOpt(v any) *int64 {
+	switch t := v.(type) {
+	case nil:
+		return nil
+	case float64:
+		i := int64(t)
+		return &i
+	case int64:
+		return &t
+	case int32:
+		i := int64(t)
+		return &i
+	case int:
+		i := int64(t)
+		return &i
+	}
+	return nil
+}

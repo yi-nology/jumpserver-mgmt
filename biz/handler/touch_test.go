@@ -570,8 +570,10 @@ func TestAssetEvidenceReportsOnlySessionsWithEvidence(t *testing.T) {
 
 func TestAssetEvidenceCanPullTheRecording(t *testing.T) {
 	cs := testSession(t, fakeEvidenceBastion(t))
+	// s1 HAS command rows, so pulling its recording is the explicit opt-in
+	// (replay_all); include_replay alone only covers sessions without them (#45).
 	out := testsupport.CallToolJSON(t, cs, "jms_asset_evidence",
-		map[string]any{"asset": "192.0.2.2", "include_replay": true})
+		map[string]any{"asset": "192.0.2.2", "include_replay": true, "replay_all": true})
 	e := out["timeline"].([]any)[0].(map[string]any)
 	txt, ok := e["replay_text"].(string)
 	if !ok {

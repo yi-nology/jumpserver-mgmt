@@ -53,7 +53,7 @@ func RegisterSecurityTools(r *reg.Registry, c *repository.Client) {
 		Action   string `json:"action,omitempty" jsonschema:"filter by action, e.g. create / update / delete"`
 		Resource string `json:"resource,omitempty" jsonschema:"substring match on the resource name"`
 		Type     string `json:"resource_type,omitempty" jsonschema:"e.g. Host / Account / Asset Authorization / System Settings"`
-		Since    string `json:"since,omitempty" jsonschema:"only rows at or after this 'YYYY/MM/DD HH:MM' timestamp"`
+		Since    string `json:"since,omitempty" jsonschema:"only rows at or after this timestamp: 2026/11/01, 2026-11-01 or '2026/11/01 10:00'"`
 	}
 	reg.Add(r, &mcp.Tool{
 		Name:         "jms_operate_logs",
@@ -71,6 +71,16 @@ func RegisterSecurityTools(r *reg.Registry, c *repository.Client) {
 		// used to be true whenever a filter dropped anything. Less stays nil:
 		// this list never sorted locally and the endpoint's order is what
 		// callers read.
+		// since is normalised to the slash form the rows are written in (#53):
+		// the old raw prefix compare never matched an ISO "2026-11-01" against
+		// "2026/11/05 ..." and silently returned zero rows.
+		since := ""
+		if args.Since != "" {
+			var ok bool
+			if since, ok = normAuditSince(args.Since); !ok {
+				return render.Failf("cannot read since=%q; use 2026/11/01, 2026-11-01 or 2026/11/01 10:00", args.Since)
+			}
+		}
 		types := map[string]int{}
 		res := render.ListSpec[map[string]any, jmsms.OperateLogSummary]{
 			Rows: rows,
@@ -91,7 +101,10 @@ func RegisterSecurityTools(r *reg.Registry, c *repository.Client) {
 					strings.ToLower(args.Resource)) {
 					return false
 				}
-				if args.Since != "" && !strings.HasPrefix(jmsapi.Str(m["datetime"]), args.Since[:min(len(args.Since), 13)]) {
+				// Both sides are normalised to the slash form, where the
+				// lexicographic order is the chronological order: a row at or
+				// after "since" compares >= (#53).
+				if since != "" && jmsapi.Str(m["datetime"]) < since {
 					return false
 				}
 				// keep counting the profile even past the limit: the profile
@@ -270,10 +283,14 @@ func RegisterSecurityTools(r *reg.Registry, c *repository.Client) {
 		if err != nil {
 			return render.Failf("%v", err)
 		}
-		byP := map[string]string{}
+		// The tree is flat with id / title / pId, and pId is the PARENT'S ID
+		// (#53). Keying title -> pId and looking the parent up by title only
+		// worked when a node's id equalled its title; with numeric ids the
+		// path came out as "2/view_account".
+		treeByID := map[string]map[string]any{}
 		for _, m := range tree {
-			if t := jmsapi.Str(m["title"]); t != "" {
-				byP[t] = jmsapi.Str(m["pId"])
+			if id := jmsapi.Str(m["id"]); id != "" {
+				treeByID[id] = m
 			}
 		}
 		paths := []string{}
@@ -283,12 +300,22 @@ func RegisterSecurityTools(r *reg.Registry, c *repository.Client) {
 				continue
 			}
 			path := t
+			cur := m
 			for range 8 {
-				p, ok := byP[path]
-				if !ok || p == "" || p == path {
+				pid := jmsapi.Str(cur["pId"])
+				if pid == "" || pid == jmsapi.Str(cur["id"]) {
 					break
 				}
-				path = p + "/" + path
+				parent, ok := treeByID[pid]
+				if !ok {
+					break
+				}
+				pt := jmsapi.Str(parent["title"])
+				if pt == "" {
+					break
+				}
+				path = pt + "/" + path
+				cur = parent
 			}
 			path = strings.Replace(path, "$ROOT$/", "", 1)
 			// The synthetic root is scaffolding, not a permission.
@@ -405,9 +432,25 @@ func RegisterSecurityTools(r *reg.Registry, c *repository.Client) {
 						Message:    jmsapi.FieldStr(out["message"]),
 					}
 					res.CheckedUser = args.UserName
-					// The bastion answers with need_review: true when a human
-					// has to sign the login off, false when it does not.
-					if review, _ := out["need_review"].(bool); review {
+					// Read EVERY field the answer may carry (#44): a refusal
+					// (allowed=false / action=reject) must not fall through to
+					// "no rule restricts it", and an answer that says nothing
+					// must not be reported as an allow either.
+					outcome := service.ParseLoginCheck(out)
+					switch {
+					case outcome.Decided && !outcome.Allowed && !outcome.NeedReview:
+						reason := outcome.Reason
+						if reason == "" {
+							reason = "the bastion's login check returned no reason"
+						}
+						checks = append(checks, &jms.Check{
+							Name: "user_verdict", Status: service.Fail,
+							Detail: "the bastion REFUSES '" + args.UserName + "' on this asset: " + reason,
+							Fix:    service.FixText("the login ACLs reject this login; review them with jms_login_asset_check (without user) or change the rule with jms_login_acl_update"),
+						})
+						verdict = "the bastion REFUSES '" + args.UserName + "' on this asset: " + reason
+						okAdvice = "the login ACLs reject this login; review them before retrying"
+					case outcome.NeedReview:
 						checks = append(checks, &jms.Check{
 							Name: "user_verdict", Status: service.Warn,
 							Detail: "the bastion asks for a manual review of '" + args.UserName +
@@ -417,13 +460,22 @@ func RegisterSecurityTools(r *reg.Registry, c *repository.Client) {
 						verdict = "the bastion asks for a manual review before '" + args.UserName +
 							"' may log into this asset"
 						okAdvice = "an operator has to approve the login in the bastion's session review queue"
-					} else {
+					case outcome.Decided && outcome.Allowed:
 						checks = append(checks, &jms.Check{
 							Name: "user_verdict", Status: service.OK,
 							Detail: "the bastion lets '" + args.UserName +
 								"' into this asset: no rule requires a review",
 						})
 						verdict = "'" + args.UserName + "' may log into this asset: no rule restricts it"
+					default:
+						// The answer carried no field that says yes or no.
+						checks = append(checks, &jms.Check{
+							Name: "user_verdict", Status: service.Warn,
+							Detail: "the bastion's login check answered without saying whether '" + args.UserName +
+								"' may log in (no allowed / action / need_review field)",
+							Fix: service.FixText("confirm the login by hand in the bastion, or check the ACLs with jms_login_asset_check without user"),
+						})
+						verdict = "the bastion's login check did not say whether '" + args.UserName + "' may log into this asset"
 					}
 				}
 			}
@@ -465,3 +517,21 @@ func operateLogTypeProfile(types map[string]int) string {
 }
 
 // userID resolves a username to its UUID for the endpoints that demand an id.
+
+// normAuditSince normalises a since argument into the slash form the audit
+// rows are written in ("2026/11/01 10:00:00 +0800"), keeping any time-of-day
+// part the caller gave.
+//
+// The old code compared a raw prefix of the argument against the row, so an
+// ISO date ("2026-11-01") never matched "/" rows (#53).
+func normAuditSince(s string) (string, bool) {
+	date := normDate(s)
+	if date == "" {
+		return "", false
+	}
+	rest := strings.TrimSpace(s[10:])
+	if rest == "" {
+		return date, true
+	}
+	return date + " " + rest, true
+}

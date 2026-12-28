@@ -14,6 +14,7 @@ import (
 	"github.com/yi-nology/jumpserver-kit/pkg/reg"
 	"github.com/yi-nology/jumpserver-kit/pkg/render"
 	"github.com/yi-nology/jumpserver-mgmt/internal/repository"
+	"github.com/yi-nology/jumpserver-mgmt/internal/service"
 )
 
 func RegisterAuditTools(r *reg.Registry, c *repository.Client) {
@@ -237,14 +238,29 @@ func RegisterAuditTools(r *reg.Registry, c *repository.Client) {
 		// and that order is the answer.
 		res := render.ListSpec[map[string]any, jmsms.LoginLogSummary]{
 			Rows: rows,
+			// The success argument is enforced HERE as well as on the server
+			// (#42): the server-side parameter was not what decided the answer,
+			// and a local fallback keeps the list honest when it is ignored.
+			Keep: func(l map[string]any) bool {
+				if args.Success == nil {
+					return true
+				}
+				ok, known := service.LoginSucceeded(l)
+				return known && ok == *args.Success
+			},
 			Map: func(l map[string]any) jmsms.LoginLogSummary {
 				// /audits/login-logs/ names its fields ip / datetime and carries
 				// backend as a plain string, unlike /audits/operate-logs/ which
 				// uses remote_addr / datetime and a labelled object. Reading the
 				// login log under the operate-log names silently yields nulls.
+				//
+				// status is {"value": true, "label": "Success"} on the live
+				// endpoint — value is a BOOL. Comparing its string form with
+				// "success" marked every good login failed (#42).
+				success, _ := service.LoginSucceeded(l)
 				return jmsms.LoginLogSummary{
 					Username:    jms.Opt(jmsapi.Str(l["username"])),
-					Success:     jms.OptBool(jmsapi.Label(l, "status") == "success"),
+					Success:     jms.OptBool(success),
 					Backend:     jms.Opt(jmsapi.FieldName(l, "backend")),
 					RemoteAddr:  jms.Opt(jmsapi.Str(l["ip"])),
 					UserAgent:   jms.Opt(jmsapi.Truncate(jmsapi.Str(l["user_agent"]), 120)),

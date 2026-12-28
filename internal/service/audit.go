@@ -18,6 +18,9 @@ package service
 // out differently.
 
 import (
+	"strings"
+	"time"
+
 	"github.com/oekit/pkg/convert"
 	"github.com/yi-nology/jumpserver-kit/model/jms"
 	"github.com/yi-nology/jumpserver-kit/pkg/jmsapi"
@@ -112,4 +115,100 @@ func (c Coverage) Fields() jmsms.TouchCoverage {
 		SessionsWithReplay:   jms.OptInt32(int32(c.SessionsWithReplay)),
 		CommandsIndexed:      jms.OptInt32(int32(c.CommandsIndexed)),
 	}
+}
+
+// LoginSucceeded reads the outcome of one /audits/login-logs/ row.
+//
+// The status field has had several shapes across the endpoints we have seen:
+//
+//   - {"value": true, "label": "Success"}   the live v5 response: value is a
+//     BOOL and the word lives in label. Reading value as a string gave "true"
+//     and comparing it with "success" marked every good login failed (#42);
+//   - {"value": "success", "label": "Success"} / {"value": 0, "label": "Failed"};
+//   - a bare bool or a bare string ("Success" / "Failed").
+//
+// The second return is false when the row carried no answer at all — the
+// caller must not read that as "succeeded".
+func LoginSucceeded(l map[string]any) (bool, bool) {
+	v, ok := l["status"]
+	if !ok || v == nil {
+		return false, false
+	}
+	switch t := v.(type) {
+	case bool:
+		return t, true
+	case float64:
+		return t != 0, true
+	case string:
+		return outcomeWord(t)
+	case map[string]any:
+		switch tv := t["value"].(type) {
+		case bool:
+			return tv, true
+		case float64:
+			return tv != 0, true
+		case string:
+			if res, known := outcomeWord(tv); known {
+				return res, true
+			}
+		}
+		if s := jmsapi.Str(t["label"]); s != "" {
+			return outcomeWord(s)
+		}
+		return false, false
+	}
+	return false, false
+}
+
+// outcomeWord reads an outcome written as a word or a boolean string.
+func outcomeWord(s string) (bool, bool) {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "success", "succeeded", "true", "1", "ok":
+		return true, true
+	case "failed", "failure", "false", "0", "error", "denied":
+		return false, true
+	}
+	return false, false
+}
+
+// AuditTime parses a timestamp from the audit endpoints.
+//
+// The bastion writes "2026/11/01 10:00:00 +0800"; other releases and some
+// rows answer RFC 3339 or a variant without a zone. A single layout parse
+// failed on all of those and the caller then SKIPPED the time window, counting
+// years-old rows as "the last N days" (#51).
+//
+// Layouts without a zone are read in local time: the bastion's rows are
+// written in the deployment's zone, and comparing a naive UTC parse against a
+// local cutoff shifts the window by the offset.
+func AuditTime(s string) (time.Time, bool) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return time.Time{}, false
+	}
+	for _, layout := range []string{
+		time.RFC3339,
+		"2006/01/02 15:04:05 -0700",
+		"2006-01-02 15:04:05 -0700",
+		"2006/01/02 15:04:05",
+		"2006-01-02 15:04:05",
+		"2006/01/02 15:04",
+		"2006-01-02 15:04",
+		"2006/01/02",
+		"2006-01-02",
+	} {
+		var (
+			ts  time.Time
+			err error
+		)
+		if strings.Contains(layout, "-0700") || layout == time.RFC3339 {
+			ts, err = time.Parse(layout, s)
+		} else {
+			ts, err = time.ParseInLocation(layout, s, time.Local)
+		}
+		if err == nil {
+			return ts, true
+		}
+	}
+	return time.Time{}, false
 }
