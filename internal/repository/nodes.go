@@ -14,6 +14,19 @@ import (
 	"github.com/yi-nology/jumpserver-kit/pkg/jmsapi"
 )
 
+// ResolveNodePaths turns node paths into node ids.
+//
+// ⚠️ Two passes per path: an EXACT path match first, then a suffix match
+// only when no node carries the exact path. The old single pass folded
+// "exact" and "suffix" into one condition and stopped at the first hit, so
+// a suffix hit listed earlier won over the exact node (/DEV/prod/app stole
+// /prod/app) — and the answer is used by write paths, so the wrong node
+// was silently targeted.
+//
+// ⚠️ A suffix match with more than one candidate is refused with the
+// candidates named: "prod" matching several .../prod nodes has no single
+// right answer, and picking the first row made the target depend on the
+// API's row order.
 func (c *Client) ResolveNodePaths(ctx context.Context, paths []string) ([]string, error) {
 	if len(paths) == 0 {
 		return nil, nil
@@ -22,22 +35,79 @@ func (c *Client) ResolveNodePaths(ctx context.Context, paths []string) ([]string
 	if err != nil {
 		return nil, err
 	}
+	nodes := make([]nodeRow, 0, len(rows))
+	for _, n := range rows {
+		full := normalizeNodePath(jmsapi.Str(n["full_value"]))
+		id := jmsapi.Str(n["id"])
+		if full == "" || id == "" {
+			continue
+		}
+		nodes = append(nodes, nodeRow{id: id, full: full})
+	}
 	var ids []string
 	for _, want := range paths {
-		found := ""
-		for _, n := range rows {
-			full := jmsapi.Str(n["full_value"])
-			if strings.EqualFold(full, want) || strings.HasSuffix(full, "/"+strings.TrimLeft(want, "/")) {
-				found = jmsapi.Str(n["id"])
-				break
-			}
-		}
-		if found == "" {
+		norm := normalizeNodePath(want)
+		if norm == "" {
 			return nil, fmt.Errorf("no such node: %s", want)
 		}
-		ids = append(ids, found)
+		// Pass 1: exact path (case-insensitive, normalised).
+		exact := make([]nodeRow, 0, 1)
+		for _, n := range nodes {
+			if strings.EqualFold(n.full, norm) {
+				exact = append(exact, n)
+			}
+		}
+		if len(exact) == 1 {
+			ids = append(ids, exact[0].id)
+			continue
+		}
+		if len(exact) > 1 {
+			return nil, ambiguousNodeErr(want, exact)
+		}
+		// Pass 2: suffix of the full path, only when no exact node exists.
+		suffix := make([]nodeRow, 0, 1)
+		wantLower := strings.ToLower(norm)
+		for _, n := range nodes {
+			if strings.HasSuffix(strings.ToLower(n.full), wantLower) {
+				suffix = append(suffix, n)
+			}
+		}
+		if len(suffix) == 1 {
+			ids = append(ids, suffix[0].id)
+			continue
+		}
+		if len(suffix) > 1 {
+			return nil, ambiguousNodeErr(want, suffix)
+		}
+		return nil, fmt.Errorf("no such node: %s", want)
 	}
 	return ids, nil
+}
+
+// nodeRow is a node path with its id, as the resolver compares them.
+type nodeRow struct {
+	id   string
+	full string
+}
+
+// normalizeNodePath canonicalises a node path for comparison: one leading
+// slash, no trailing slash, forward slashes only.
+func normalizeNodePath(p string) string {
+	p = strings.TrimSpace(p)
+	p = strings.ReplaceAll(p, "\\", "/")
+	if p == "" {
+		return ""
+	}
+	return "/" + strings.Trim(p, "/")
+}
+
+func ambiguousNodeErr(want string, candidates []nodeRow) error {
+	names := make([]string, 0, len(candidates))
+	for _, n := range candidates {
+		names = append(names, fmt.Sprintf("%s (id %s)", n.full, n.id))
+	}
+	slices.Sort(names)
+	return fmt.Errorf("ambiguous node path %s: matches %d nodes: %s", want, len(candidates), strings.Join(names, ", "))
 }
 
 type NodeTree struct {
