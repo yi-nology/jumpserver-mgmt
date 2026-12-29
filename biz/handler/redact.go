@@ -622,6 +622,13 @@ func maskNonScalarCredentials(s string) string {
 	var b strings.Builder
 	last := 0
 	for _, m := range matches {
+		// ⚠️ A nested credential key was already swallowed by the outer
+		// value that got masked ⇒ its match starts BEFORE last ⇒ slicing
+		// s[last:m[0]] panicked (slice bounds out of range). The outer
+		// mask covered the whole nested value, so skip it.
+		if m[0] < last {
+			continue
+		}
 		key := s[m[2]:m[3]]
 		if !redact.IsCredentialKey(key) {
 			continue
