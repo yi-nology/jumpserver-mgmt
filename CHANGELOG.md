@@ -5,16 +5,20 @@
 ## [Unreleased]
 
 ### 变更
-- IDL `UserAccess` 新增 optional `note` 字段（重新生成模型与 openapi）（#63）。
 
 ### 新增
+
+### 修复
+
+## [0.25.2] - 2026-12-29
+### 变更
+- IDL `UserAccess` 新增 optional `note` 字段（重新生成模型与 openapi）（#63）。
 
 ### 修复
 - `maskNonScalarCredentials` 跳过被外层遮罩覆盖的嵌套凭据匹配，消除嵌套凭据 JSON 切片越界 panic（#61）。
 - `ResolveNodePaths` 改为两趟解析：精确匹配优先，后缀多命中拒绝并列出候选——节点作用域不再静默指错（#62）。
 - 权限归属/用户组持有查询：per-对象读取失败收集为 `*AccessSourcesError` 并继续返回已解析部分，`jms_user_access`/`jms_user_groups_list` 的 `note` 显式标 UNKNOWN；组列表失败不再短路组授权解析（#63）。
 - `jms_security_review` 的 `password_never_rotated` 改读 `date_password_last_updated`（按复核窗口 `days` 天判定）；`need_update_password` 拆为独立字段 `must_change_password` 与独立 check（#64）。
-
 ## [0.25.1] - 2026-12-28
 ### 变更
 - `jms_user_sshkey_remove` 的 `key_id` 由可选改为必填，schema 描述与运行期行为对齐——此前 schema 承诺省略 `key_id` 删全部密钥、运行期直接拒绝（#47）。
