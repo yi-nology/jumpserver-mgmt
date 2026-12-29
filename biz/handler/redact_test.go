@@ -544,3 +544,35 @@ func TestRedactSecretsMasksTheProseShapeWithASpace(t *testing.T) {
 		}
 	}
 }
+
+// #61: a credential object/array that contains another credential
+// object/array must be masked WHOLE — and the scanner must not panic when
+// the outer mask has already swallowed the inner key's position.
+//
+// ⚠️ The outer key is masked first; its end is pushed past every nested
+// match ⇒ a nested key's match starts BEFORE last ⇒ slicing s[last:m[0]]
+// panicked (slice bounds out of range) and one ordinary JSON object could
+// take the whole MCP call down.
+func TestRedactSecretsMasksNestedNonScalarCredentialsWithoutPanic(t *testing.T) {
+	cases := []struct{ name, in, secret string }{
+		{"credential object holding a credential array", `{"secret":{"token":["abc"]}}`, "abc"},
+		{"credential object nested two levels", `{"secret":{"token":{"inner":["abc"]}}}`, "abc"},
+		{"credential array holding a credential object", `{"password":[{"secret":["abc"]}]}`, "abc"},
+		{"non-credential wrapper around a nested credential", `{"config":{"secret":{"token":["abc"]}}}`, "abc"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := redactSecrets(c.in)
+			if strings.Contains(got, c.secret) {
+				t.Errorf("redactSecrets(%q) = %q, still contains the secret", c.in, got)
+			}
+			var v any
+			if err := json.Unmarshal([]byte(got), &v); err != nil {
+				t.Errorf("redactSecrets(%q) = %q, the document is no longer JSON (%v)", c.in, got, err)
+			}
+			if twice := redactSecrets(got); twice != got {
+				t.Errorf("redacting twice gives two different strings:\n once:  %s\n twice: %s", got, twice)
+			}
+		})
+	}
+}
