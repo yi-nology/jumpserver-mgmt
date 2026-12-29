@@ -36,8 +36,14 @@ type SecurityReviewResult struct {
 	// NeverLoggedIn are the accounts that have never signed in.
 	NeverLoggedIn []string `json:"never_logged_in"`
 
-	// PasswordNeverRotated are the accounts whose password never changed.
+	// PasswordNeverRotated are the accounts whose password has no rotation
+	// record or has not been rotated within the review window.
 	PasswordNeverRotated []string `json:"password_never_rotated"`
+
+	// MustChangePassword are the accounts required to change their password
+	// at the next login (need_update_password) — a forced-rotation flag,
+	// not evidence that the credential was never rotated.
+	MustChangePassword []string `json:"must_change_password"`
 
 	// DeactivatedUsers are the accounts that were switched off.
 	DeactivatedUsers []string `json:"deactivated_users"`

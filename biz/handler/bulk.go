@@ -242,13 +242,14 @@ func RegisterSecurityReview(r *reg.Registry, c *repository.Client) {
 		if days <= 0 || days > 365 {
 			days = 30
 		}
-		cutoff := time.Now().AddDate(0, 0, -days)
+		now := time.Now()
+		cutoff := now.AddDate(0, 0, -days)
 
 		users, err := c.List(ctx, jmsapi.ResUsers)
 		if err != nil {
 			return render.Failf("%v", err)
 		}
-		superusers, neverLoggedIn, neverRotated, inactive := []string{}, []string{}, []string{}, []string{}
+		superusers, neverLoggedIn, neverRotated, mustChange, inactive := []string{}, []string{}, []string{}, []string{}, []string{}
 		for _, u := range users {
 			username := jmsapi.Str(u["username"])
 			if strings.HasPrefix(username, "[") {
@@ -263,15 +264,22 @@ func RegisterSecurityReview(r *reg.Registry, c *repository.Client) {
 			if jmsapi.Str(u["last_login"]) == "" {
 				neverLoggedIn = append(neverLoggedIn, username)
 			}
-			// date_password_last_updated is the credential's age; a user who
-			// joined and never rotated has been sitting on the same secret.
-			if v, _ := u["need_update_password"].(bool); v {
+			// ⚠️ Two different facts: date_password_last_updated is the
+			// credential's age (no rotation record / stale within the
+			// window), while need_update_password is the forced-change
+			// flag. Reading the latter as "never rotated" named accounts
+			// that had just been reset and missed stale credentials (#64).
+			if service.PasswordNeverRotated(u, now, days) {
 				neverRotated = append(neverRotated, username)
+			}
+			if service.MustChangePassword(u) {
+				mustChange = append(mustChange, username)
 			}
 		}
 		slices.Sort(superusers)
 		slices.Sort(neverLoggedIn)
 		slices.Sort(neverRotated)
+		slices.Sort(mustChange)
 		slices.Sort(inactive)
 
 		// Failed logins, grouped by source address and by account.
@@ -366,6 +374,7 @@ func RegisterSecurityReview(r *reg.Registry, c *repository.Client) {
 			Superusers:           superusers,
 			NeverLoggedIn:        neverLoggedIn,
 			PasswordNeverRotated: neverRotated,
+			MustChangePassword:   mustChange,
 			DeactivatedUsers:     inactive,
 			FailedLogins:         failTotal,
 			FailedByIP:           failByIP,
@@ -434,14 +443,27 @@ func RegisterSecurityReview(r *reg.Registry, c *repository.Client) {
 		if len(neverRotated) == 0 {
 			checks = append(checks, &jms.Check{
 				Name: "password_never_rotated", Status: service.OK,
-				Detail: "every account has rotated its password",
+				Detail: fmt.Sprintf("every account has rotated its password within the last %d day(s)", days),
 			})
 		} else {
 			checks = append(checks, &jms.Check{
 				Name: "password_never_rotated", Status: service.Warn,
-				Detail: fmt.Sprintf("%d account(s) have never rotated their password: %s",
-					len(neverRotated), strings.Join(neverRotated, ", ")),
-				Fix: service.FixText("reset the credential with jms_user_password_set"),
+				Detail: fmt.Sprintf("%d account(s) have no password-rotation record or have not rotated in the last %d day(s): %s",
+					len(neverRotated), days, strings.Join(neverRotated, ", ")),
+				Fix: service.FixText("reset the credential with jms_user_password_set, or have the user change it"),
+			})
+		}
+		if len(mustChange) == 0 {
+			checks = append(checks, &jms.Check{
+				Name: "must_change_password", Status: service.OK,
+				Detail: "no account is required to change its password at the next login",
+			})
+		} else {
+			checks = append(checks, &jms.Check{
+				Name: "must_change_password", Status: service.Warn,
+				Detail: fmt.Sprintf("%d account(s) must change their password at the next login (need_update_password): %s",
+					len(mustChange), strings.Join(mustChange, ", ")),
+				Fix: service.FixText("confirm this forced-change flag is intended (accounts just reset carry it); let them sign in and change it instead of resetting again with jms_user_password_set"),
 			})
 		}
 		// A deactivated account cannot log in, which is the point of

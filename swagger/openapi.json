@@ -13781,6 +13781,15 @@
               "type": "string"
             }
           },
+          "must_change_password": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
           "deactivated_users": {
             "type": [
               "null",
@@ -13863,6 +13872,7 @@
           "superusers",
           "never_logged_in",
           "password_never_rotated",
+          "must_change_password",
           "deactivated_users",
           "failed_logins",
           "failed_by_ip",
