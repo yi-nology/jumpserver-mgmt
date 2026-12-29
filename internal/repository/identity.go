@@ -30,6 +30,26 @@ func (c *Client) UserIDByName(ctx context.Context, username string) (string, err
 	return "", fmt.Errorf("no such user: %s (have: %s)", username, strings.Join(names, ", "))
 }
 
+// AccessSourcesError reports per-object reads that left the attribution
+// incomplete. AccessSources still returns the part it could determine; the
+// error exists so the caller surfaces "unknown" instead of folding a failed
+// read into "no grant" and answering a false negative for an access review.
+type AccessSourcesError struct {
+	// Failures lists the individual reads that failed, each naming its object.
+	Failures []string
+}
+
+// Error implements error.
+func (e *AccessSourcesError) Error() string {
+	return fmt.Sprintf("could not determine %d grant-source read(s): %s",
+		len(e.Failures), strings.Join(e.Failures, "; "))
+}
+
+// AccessSources maps each asset a user can reach to the permissions that
+// grant it. Per-object failures (a permission detail, a group detail, a
+// permission's effective assets) are collected into *AccessSourcesError while
+// the successfully resolved part is still returned — an access review must be
+// able to tell UNKNOWN from "no grant".
 func (c *Client) AccessSources(ctx context.Context, UserID string) (map[string][]string, error) {
 	perms, err := c.List(ctx, jmsapi.ResPermissions)
 	if err != nil {
@@ -37,13 +57,19 @@ func (c *Client) AccessSources(ctx context.Context, UserID string) (map[string][
 	}
 	// 部署没有用户组 ⇒ 组授权不可能存在 ⇒ 整段 group 检查短路（一次组列表
 	// 请求换掉逐权限×2 的详情拉取；无组部署上全部省掉——issue #8）。组列表
-	// 拉不到时不短路（未知 ≠ 没有，落到逐权限详情，行为同旧）。
+	// 拉不到时不短路（未知 ≠ 没有，落到逐权限详情把组授权问出来）。
 	groups, gerr := c.List(ctx, jmsapi.ResGroups)
-	hasGroups := gerr == nil && len(groups) > 0
+	checkGroups := gerr != nil || len(groups) > 0
 	out := map[string][]string{}
+	var failures []string
 	for _, p := range perms {
+		label := jmsapi.Str(p["name"])
+		if label == "" {
+			label = jmsapi.Str(p["id"])
+		}
 		var detail map[string]any
 		if err := c.Do(ctx, "GET", string(jmsapi.ResPermissions)+jmsapi.Str(p["id"])+"/", nil, nil, &detail); err != nil {
+			failures = append(failures, fmt.Sprintf("permission %s: %v", label, err))
 			continue
 		}
 		// Does this permission hold the user, directly or through a group?
@@ -53,7 +79,7 @@ func (c *Client) AccessSources(ctx context.Context, UserID string) (map[string][
 				holds = true
 			}
 		}
-		if !holds && hasGroups {
+		if !holds && checkGroups {
 			for _, g := range jmsapi.AsSlice(detail["user_groups"]) {
 				gm, ok := g.(map[string]any)
 				if !ok {
@@ -66,6 +92,7 @@ func (c *Client) AccessSources(ctx context.Context, UserID string) (map[string][
 				// every group-held permission silently invisible.
 				var gdetail map[string]any
 				if err := c.Do(ctx, "GET", string(jmsapi.ResGroups)+jmsapi.Str(gm["id"])+"/", nil, nil, &gdetail); err != nil {
+					failures = append(failures, fmt.Sprintf("user group %s: %v", jmsapi.Str(gm["id"]), err))
 					continue
 				}
 				for _, u := range jmsapi.AsSlice(gdetail["users"]) {
@@ -84,14 +111,21 @@ func (c *Client) AccessSources(ctx context.Context, UserID string) (map[string][
 			continue
 		}
 		name := jmsapi.Str(detail["name"])
+		if name == "" {
+			name = label
+		}
 		effective, err := c.EffectiveAssets(ctx, detail)
 		if err != nil {
+			failures = append(failures, fmt.Sprintf("effective assets of permission %s: %v", name, err))
 			continue
 		}
 		for _, a := range effective {
 			key := jmsapi.Str(a["name"])
 			out[key] = append(out[key], name)
 		}
+	}
+	if len(failures) > 0 {
+		return out, &AccessSourcesError{Failures: failures}
 	}
 	return out, nil
 }

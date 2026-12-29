@@ -168,6 +168,8 @@ struct UserAccess {
   6: optional map<string, i32> by_platform,
   /** 他能碰到的资产。 */
   7: optional list<refs.AssetRef> assets,
+  /** 归属关系不确定时的说明（per-对象读取失败 ⇒ 未知 ≠ 没有授权）。 */
+  8: optional string note,
 }
 
 /**

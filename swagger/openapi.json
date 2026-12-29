@@ -14869,6 +14869,12 @@
               },
               "additionalProperties": true
             }
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "additionalProperties": true

@@ -575,9 +575,18 @@ func RegisterAccessReviewTools(r *reg.Registry, c *repository.Client) {
 		// review that says "this person can reach 45 assets" without saying
 		// "through which permission" leaves the reader with nothing to act
 		// on -- the grant that has to change is the whole point.
-		sources, err := c.AccessSources(ctx, id)
-		if err != nil {
-			sources = map[string][]string{}
+		// ⚠️ A failed grant-source read is UNKNOWN, not "no permission":
+		// folding it into an empty map made an access review read a false
+		// negative ("least privilege is fine") whenever one per-object call
+		// failed. Keep the partial attribution and say so in note.
+		sources, srcErr := c.AccessSources(ctx, id)
+		note := ""
+		if srcErr != nil {
+			if sources == nil {
+				sources = map[string][]string{}
+			}
+			note = fmt.Sprintf("the permissions granting these assets could NOT be fully determined (%v); "+
+				"an asset without granted_by is UNKNOWN, not ungranted", srcErr)
 		}
 		for _, a := range assets {
 			if src, ok := sources[a.GetName()]; ok {
@@ -585,7 +594,7 @@ func RegisterAccessReviewTools(r *reg.Registry, c *repository.Client) {
 			}
 		}
 
-		return render.Text(&jmsms.UserAccess{
+		res := &jmsms.UserAccess{
 			Username: jms.Opt(args.User),
 			UserID:   jms.Opt(id),
 			// count / total / truncated: the same three everywhere, so a
@@ -596,7 +605,11 @@ func RegisterAccessReviewTools(r *reg.Registry, c *repository.Client) {
 			ByPlatform: byPlatform,
 			Assets:     assets,
 			Truncated:  jms.OptBool(list.Truncated),
-		})
+		}
+		if note != "" {
+			res.Note = jms.Opt(note)
+		}
+		return render.Text(res)
 	})
 }
 

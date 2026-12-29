@@ -32,6 +32,7 @@ package handler
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -191,14 +192,25 @@ func RegisterGroupTools(r *reg.Registry, c *repository.Client) {
 		// v5-api-traps §3) — the membership only shows on each permission's
 		// DETAIL, which is what the doctor reads. Listing without the detail
 		// fetch made every group-held grant answer as "held by nothing".
+		// ⚠️ A failed permission read is UNKNOWN, not "this group holds
+		// none": swallowing the error left every group with
+		// permissions: [] and an access review read that as "least
+		// privilege is fine". Keep what resolved and say so in the note.
 		perms, err := c.List(ctx, jmsapi.ResPermissions)
+		permFailures := []string{}
 		if err != nil {
 			perms = nil
+			permFailures = append(permFailures, fmt.Sprintf("listing asset permissions failed: %v", err))
 		}
 		holds := map[string][]string{}
 		for _, p := range perms {
 			var detail map[string]any
 			if err := c.Get(ctx, jmsapi.ResPermissions, jmsapi.Str(p["id"]), &detail); err != nil {
+				label := jmsapi.Str(p["name"])
+				if label == "" {
+					label = jmsapi.Str(p["id"])
+				}
+				permFailures = append(permFailures, fmt.Sprintf("permission %s: %v", label, err))
 				continue
 			}
 			for _, g := range jmsapi.AsSlice(detail["user_groups"]) {
@@ -309,8 +321,18 @@ func RegisterGroupTools(r *reg.Registry, c *repository.Client) {
 			Def:   50,
 			Max:   200,
 		}.Build()
+		notes := []string{}
+		if len(permFailures) > 0 {
+			notes = append(notes, fmt.Sprintf(
+				"the asset permissions held by these groups could NOT be fully determined (%d read(s) failed: %s); "+
+					"permissions: [] means UNKNOWN, not 'holds none'",
+				len(permFailures), strings.Join(permFailures, "; ")))
+		}
 		if res.Count == 0 {
-			res.Note = "this bastion has no user groups; permissions are held by named users only"
+			notes = append(notes, "this bastion has no user groups; permissions are held by named users only")
+		}
+		if len(notes) > 0 {
+			res.Note = strings.Join(notes, "; ")
 		}
 		return render.Text(res)
 	})
